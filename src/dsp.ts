@@ -1,4 +1,10 @@
-import type { MasteringMetrics, MasteringOptions, MasteringProfile } from "./types.js";
+import type {
+  ExpressiveStyle,
+  MasteringMetrics,
+  MasteringOptions,
+  MasteringProfile,
+  StereoAudioBufferData,
+} from "./types.js";
 
 export interface BiquadCoefficients {
   readonly b0: number;
@@ -144,12 +150,127 @@ export function applyVocalEq(
     if (sampleRate >= 24000) {
       buf = applyBiquad(buf, designBiquad("highshelf", sampleRate, 10500, 0.707, 0.7));
     }
+  } else if (profile === "intimate") {
+    // Late-night / close-mic podcast warmth: lush chest proximity (+2.4 dB at 165 Hz), gentle top rolloff
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 165, 0.8, 2.4));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 2100, 1.1, 0.6));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 3500, 1.3, -1.6));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 6600, 1.7, -3.2));
   } else {
     // 'natural': subtle de-shimmer and gentle low body without heavy coloration
     buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 190, 0.8, 0.9));
     buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 6900, 2.0, -1.6));
   }
 
+  return buf;
+}
+
+/**
+ * Dynamic split-band sibilance de-esser (5.5-8.8 kHz sidechain detector) that
+ * selectively attenuates sharp neural "s / sh / ch" hiss while preserving vowels.
+ */
+export function applyDeEsser(
+  samples: Float32Array,
+  sampleRate: number,
+  options: { readonly thresholdDb?: number; readonly maxReductionDb?: number } = {},
+): Float32Array {
+  if (samples.length === 0 || sampleRate < 16000) return new Float32Array(samples);
+  const thresholdDb = options.thresholdDb ?? -24;
+  const maxReductionDb = Math.min(0, -(Math.abs(options.maxReductionDb ?? 4.5)));
+
+  // Extract sibilant band (5.4 kHz - 8.8 kHz)
+  const hp = applyBiquad(samples, designBiquad("highpass", sampleRate, 5400, 0.9));
+  const sibBand = applyBiquad(hp, designBiquad("lowpass", sampleRate, Math.min(8800, sampleRate * 0.42), 0.9));
+
+  const attack = Math.exp(-1 / Math.max(1, 0.002 * sampleRate));
+  const release = Math.exp(-1 / Math.max(1, 0.045 * sampleRate));
+  const out = new Float32Array(samples.length);
+  let env = 0;
+
+  for (let i = 0; i < samples.length; i++) {
+    const s = sibBand[i] ?? 0;
+    const x = samples[i] ?? 0;
+    const absS = Math.abs(s);
+    env = absS > env ? attack * env + (1 - attack) * absS : release * env + (1 - release) * absS;
+    const envDb = env > 1e-7 ? 20 * Math.log10(env) : -140;
+    let reductionDb = 0;
+    if (envDb > thresholdDb) {
+      reductionDb = Math.max(maxReductionDb, -(envDb - thresholdDb) * 0.65);
+    }
+    const bandGain = Math.pow(10, reductionDb / 20);
+    // Recombine: subtract excess sibilance smoothly from full-band signal
+    out[i] = x - s * (1 - bandGain);
+  }
+  return out;
+}
+
+/**
+ * Subtle treated vocal-booth early reflections (6 short low-passed delay taps, 5.8-22.6 ms)
+ * that eliminate unnatural "dead digital vacuum" sterility without adding reverberant wash.
+ */
+export function applyStudioAmbience(
+  samples: Float32Array,
+  sampleRate: number,
+  wetDb = -25,
+): Float32Array {
+  if (samples.length === 0) return new Float32Array(0);
+  const wetGain = Math.pow(10, wetDb / 20);
+  const taps: ReadonlyArray<readonly [number, number]> = [
+    [0.0058, 0.34],
+    [0.0092, -0.28],
+    [0.0127, 0.23],
+    [0.0163, -0.19],
+    [0.0191, 0.14],
+    [0.0226, -0.11],
+  ];
+  const tapSamples = taps.map(([sec, gain]) => [Math.max(1, Math.round(sec * sampleRate)), gain] as const);
+
+  const wet = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    let sum = 0;
+    for (let t = 0; t < tapSamples.length; t++) {
+      const [delay, g] = tapSamples[t]!;
+      if (i >= delay) sum += (samples[i - delay] ?? 0) * g;
+    }
+    wet[i] = sum;
+  }
+
+  const dampedWet = applyBiquad(wet, designBiquad("lowpass", sampleRate, 3800, 0.707));
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    out[i] = (samples[i] ?? 0) + (dampedWet[i] ?? 0) * wetGain;
+  }
+  return out;
+}
+
+/**
+ * Applies expressive acoustic coloration for inline style cues (`[whisper]`, `[excited]`, `[calm]`)
+ * when running on lightweight backends (Piper / Kokoro) that don't parse acting prompts natively.
+ */
+export function applyExpressiveStyle(
+  samples: Float32Array,
+  sampleRate: number,
+  style?: ExpressiveStyle,
+): Float32Array {
+  if (!style || style === "neutral" || samples.length === 0) return samples;
+  if (style === "whisper") {
+    let buf = applyBiquad(samples, designBiquad("highpass", sampleRate, 260, 0.707));
+    buf = applyBiquad(buf, designBiquad("lowpass", sampleRate, 4600, 0.707));
+    const breathBed = generateRoomTone(buf.length, sampleRate, -38, 0x57484953);
+    for (let i = 0; i < buf.length; i++) {
+      const env = Math.min(1, Math.abs(buf[i] ?? 0) * 5.5);
+      buf[i] = (buf[i] ?? 0) * 0.62 + (breathBed[i] ?? 0) * env;
+    }
+    return buf;
+  }
+  if (style === "excited") {
+    let buf = applyBiquad(samples, designBiquad("peaking", sampleRate, 2600, 1.0, 2.0));
+    buf = applyBiquad(buf, designBiquad("highshelf", sampleRate, 5500, 0.707, 1.1));
+    return buf;
+  }
+  // calm
+  let buf = applyBiquad(samples, designBiquad("peaking", sampleRate, 175, 0.8, 1.4));
+  buf = applyBiquad(buf, designBiquad("lowpass", sampleRate, 5800, 0.707));
   return buf;
 }
 
@@ -285,6 +406,146 @@ export function generateBreathEnvelope(
 }
 
 /**
+ * Generates a warm descending vocal sigh airflow envelope (300-1800 Hz) for `[sigh]` cues.
+ */
+export function generateSighEnvelope(
+  numSamples: number,
+  sampleRate: number,
+  levelDb = -43,
+  seed = 0x53494748,
+): Float32Array {
+  if (numSamples <= 0) return new Float32Array(0);
+  const base = generateRoomTone(numSamples, sampleRate, levelDb, seed);
+  let shaped = applyBiquad(base, designBiquad("highpass", sampleRate, 280, 0.707));
+  shaped = applyBiquad(shaped, designBiquad("lowpass", sampleRate, 1750, 0.707));
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / Math.max(1, numSamples - 1);
+    const env = t < 0.22 ? Math.sin((t / 0.22) * (Math.PI / 2)) : Math.pow(Math.cos(((t - 0.22) / 0.78) * (Math.PI / 2)), 1.6);
+    shaped[i] = (shaped[i] ?? 0) * env;
+  }
+  return shaped;
+}
+
+/**
+ * Generates a soft rhythmic 3-pulse chuckle breath contour for `[laugh]` cues on lightweight engines.
+ */
+export function generateLaughEnvelope(
+  numSamples: number,
+  sampleRate: number,
+  levelDb = -42,
+  seed = 0x4c415547,
+): Float32Array {
+  if (numSamples <= 0) return new Float32Array(0);
+  const base = generateRoomTone(numSamples, sampleRate, levelDb, seed);
+  let shaped = applyBiquad(base, designBiquad("highpass", sampleRate, 360, 0.707));
+  shaped = applyBiquad(shaped, designBiquad("lowpass", sampleRate, 2200, 0.707));
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / Math.max(1, numSamples - 1);
+    const pulse = Math.pow(Math.max(0, Math.sin(t * Math.PI * 3)), 1.4);
+    const taper = 1 - t * 0.45;
+    shaped[i] = (shaped[i] ?? 0) * pulse * taper;
+  }
+  return shaped;
+}
+
+export interface StereoDialogueSegment {
+  readonly pcm: Float32Array;
+  /** Equal-power stereo pan: -1.0 hard left, 0.0 center, +1.0 hard right. */
+  readonly pan: number;
+  readonly pauseAfterMs: number;
+}
+
+/**
+ * Renders multi-speaker dialogue onto a natural stereo soundstage (e.g., Host -0.22, Guest +0.22)
+ * using equal-power panning and studio room-tone gaps.
+ */
+export function mixStereoDialogue(
+  segments: readonly StereoDialogueSegment[],
+  sampleRate: number,
+  options: Pick<MasteringOptions, "roomTone" | "roomToneDb" | "edgeFadeMs"> = {},
+): StereoAudioBufferData {
+  const useRoomTone = options.roomTone ?? true;
+  const roomToneDb = options.roomToneDb ?? -62;
+  const edgeFadeMs = options.edgeFadeMs ?? 10;
+
+  let totalLength = 0;
+  const prepared = segments.map((seg) => {
+    const faded = seg.pcm.length > 0 ? applyEdgeFades(seg.pcm, sampleRate, edgeFadeMs) : new Float32Array(0);
+    const gapSamples = seg.pauseAfterMs > 0 ? Math.round((seg.pauseAfterMs / 1000) * sampleRate) : 0;
+    totalLength += faded.length + gapSamples;
+    return { faded, gapSamples, pan: Math.max(-1, Math.min(1, seg.pan)) };
+  });
+
+  const left = new Float32Array(totalLength);
+  const right = new Float32Array(totalLength);
+  let offset = 0;
+
+  for (let i = 0; i < prepared.length; i++) {
+    const item = prepared[i]!;
+    const angle = ((item.pan + 1) * Math.PI) / 4; // 0 .. pi/2
+    const gainL = Math.cos(angle);
+    const gainR = Math.sin(angle);
+    for (let j = 0; j < item.faded.length; j++) {
+      const s = item.faded[j] ?? 0;
+      left[offset + j] = s * gainL;
+      right[offset + j] = s * gainR;
+    }
+    offset += item.faded.length;
+
+    if (item.gapSamples > 0) {
+      if (useRoomTone) {
+        const toneL = applyEdgeFades(generateRoomTone(item.gapSamples, sampleRate, roomToneDb, 0x50414e00 + i * 31), sampleRate, 15);
+        const toneR = applyEdgeFades(generateRoomTone(item.gapSamples, sampleRate, roomToneDb, 0x50414e77 + i * 37), sampleRate, 15);
+        left.set(toneL, offset);
+        right.set(toneR, offset);
+      }
+      offset += item.gapSamples;
+    }
+  }
+
+  return { left, right, sampleRate };
+}
+
+/**
+ * Broadcast podcast sidechain ducking mixer: overlays a background music bed underneath
+ * speech, automatically ducking the bed by `duckDb` (default -18 dB) while speech is active
+ * and smoothly swelling back up during intro/outro/pauses.
+ */
+export function mixWithBackgroundDucking(
+  speech: Float32Array,
+  musicBed: Float32Array,
+  sampleRate: number,
+  options: { readonly bedLevelDb?: number; readonly duckDb?: number; readonly thresholdDb?: number } = {},
+): Float32Array {
+  if (speech.length === 0) return new Float32Array(0);
+  if (musicBed.length === 0) return new Float32Array(speech);
+
+  const bedGain = Math.pow(10, (options.bedLevelDb ?? -14) / 20);
+  const duckMinGain = Math.pow(10, (options.duckDb ?? -18) / 20);
+  const threshold = Math.pow(10, (options.thresholdDb ?? -32) / 20);
+  const attack = Math.exp(-1 / Math.max(1, 0.045 * sampleRate));
+  const release = Math.exp(-1 / Math.max(1, 0.34 * sampleRate));
+
+  const out = new Float32Array(speech.length);
+  let speechEnv = 0;
+  let currentDuck = 1;
+
+  for (let i = 0; i < speech.length; i++) {
+    const sp = speech[i] ?? 0;
+    const bed = musicBed[i % musicBed.length] ?? 0;
+    const absSp = Math.abs(sp);
+    speechEnv = absSp > speechEnv ? attack * speechEnv + (1 - attack) * absSp : release * speechEnv + (1 - release) * absSp;
+    const targetDuck = speechEnv > threshold ? duckMinGain : 1;
+    currentDuck = targetDuck < currentDuck
+      ? attack * currentDuck + (1 - attack) * targetDuck
+      : release * currentDuck + (1 - release) * targetDuck;
+    out[i] = sp + bed * bedGain * currentDuck;
+  }
+
+  return applySoftLimiter(out, -1.0);
+}
+
+/**
  * ITU-R BS.1770-4 K-weighted integrated loudness measurement (LUFS) with
  * 400 ms overlapping blocks (75% overlap) and absolute (-70 LUFS) + relative (-10 dB) gating.
  */
@@ -404,7 +665,7 @@ export function resamplePcm(
 export interface StitchSegment {
   readonly pcm: Float32Array;
   readonly pauseAfterMs: number;
-  readonly kind?: "speech" | "pause" | "breath";
+  readonly kind?: "speech" | "pause" | "breath" | "sigh" | "laugh";
 }
 
 /**
@@ -439,6 +700,10 @@ export function stitchSegments(
         let gap: Float32Array;
         if (seg.kind === "breath" && useRoomTone) {
           gap = generateBreathEnvelope(gapSamples, sampleRate, Math.min(-42, roomToneDb + 16), 0x42520000 + i * 97);
+        } else if (seg.kind === "sigh" && useRoomTone) {
+          gap = generateSighEnvelope(gapSamples, sampleRate, Math.min(-40, roomToneDb + 19), 0x53490000 + i * 97);
+        } else if (seg.kind === "laugh" && useRoomTone) {
+          gap = generateLaughEnvelope(gapSamples, sampleRate, Math.min(-40, roomToneDb + 20), 0x4c410000 + i * 97);
         } else if (useRoomTone) {
           gap = applyEdgeFades(
             generateRoomTone(gapSamples, sampleRate, roomToneDb, 0x564f5800 + i * 97),
@@ -477,6 +742,8 @@ export function masterAudio(
   const targetLufs = options.targetLufs ?? -16.0;
   const peakCeilingDb = options.peakCeilingDb ?? -1.0;
   const vocalEq = options.vocalEq ?? true;
+  const useDeEsser = options.deEsser ?? true;
+  const useAmbience = options.studioAmbience ?? (profile === "warm" || profile === "intimate");
   const useCompressor = options.compressor ?? true;
 
   const durationSec = Number((samples.length / Math.max(1, sampleRate)).toFixed(3));
@@ -500,8 +767,14 @@ export function masterAudio(
   if (vocalEq) {
     buf = applyVocalEq(buf, sampleRate, profile);
   }
+  if (useDeEsser) {
+    buf = applyDeEsser(buf, sampleRate);
+  }
   if (useCompressor) {
     buf = applyVocalCompressor(buf, sampleRate);
+  }
+  if (useAmbience) {
+    buf = applyStudioAmbience(buf, sampleRate, profile === "intimate" ? -23 : -26);
   }
 
   const preLufs = measureLufs(buf, sampleRate);

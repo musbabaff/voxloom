@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "voxloom": {
+      "command": "npx",
+      "args": ["-y", "voxloom", "mcp"],
+      "env": {
+        "VOXLOOM_CHATTERBOX_URL": "http://127.0.0.1:8004"
+      }
+    }
+  }
+}

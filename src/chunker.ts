@@ -1,4 +1,4 @@
-import type { SpeechChunk } from "./types.js";
+import type { ExpressiveStyle, SpeechChunk } from "./types.js";
 
 export interface ChunkerOptions {
   /** Soft upper limit of characters per synthesized chunk. Default: 240. */
@@ -18,7 +18,7 @@ const ABBREVIATIONS = new Set([
 ]);
 
 const INLINE_CUE_RE =
-  /(\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]|\[breath\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)(ms|s)["'])?[^>]*\/?>)/gi;
+  /(\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]|\[breath\]|\[sigh\]|\[laugh\]|\[(\/?)(whisper|excited|calm)\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)(ms|s)["'])?[^>]*\/?>)/gi;
 
 function isAbbreviationAt(text: string, dotIndex: number): boolean {
   let start = dotIndex - 1;
@@ -155,23 +155,31 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
     const para = paragraphs[pIdx] ?? "";
     const isLastParagraph = pIdx === paragraphs.length - 1;
 
-    // Split paragraph around explicit [pause ...] and [breath] cues
+    // Split paragraph around explicit [pause ...], [breath], [sigh], [laugh], and expressive style tags
     let cursor = 0;
-    const segments: Array<{ kind: "text" | "pause" | "breath"; value: string; pauseMs?: number }> = [];
+    let currentStyle: ExpressiveStyle = "neutral";
+    const segments: Array<{ kind: "text" | "pause" | "breath" | "sigh" | "laugh"; value: string; pauseMs?: number; style?: ExpressiveStyle }> = [];
     INLINE_CUE_RE.lastIndex = 0;
     let match: RegExpExecArray | null;
 
     while ((match = INLINE_CUE_RE.exec(para)) !== null) {
       if (match.index > cursor) {
         const before = para.slice(cursor, match.index).trim();
-        if (before) segments.push({ kind: "text", value: before });
+        if (before) segments.push({ kind: "text", value: before, style: currentStyle });
       }
       const raw = (match[1] ?? "").toLowerCase();
       if (raw === "[breath]") {
         segments.push({ kind: "breath", value: "[breath]", pauseMs: 260 });
+      } else if (raw === "[sigh]") {
+        segments.push({ kind: "sigh", value: "[sigh]", pauseMs: 420 });
+      } else if (raw === "[laugh]") {
+        segments.push({ kind: "laugh", value: "[laugh]", pauseMs: 460 });
+      } else if (match[5]) {
+        const isClosing = match[4] === "/";
+        currentStyle = isClosing ? "neutral" : (match[5].toLowerCase() as ExpressiveStyle);
       } else {
-        const numStr = match[2] ?? match[4];
-        const unitStr = match[3] ?? match[5];
+        const numStr = match[2] ?? match[6];
+        const unitStr = match[3] ?? match[7];
         const num = numStr ? Number.parseFloat(numStr) : 450;
         const unit = (unitStr ?? "ms").toLowerCase();
         const ms = unit === "s" ? Math.round(num * 1000) : Math.round(num);
@@ -182,14 +190,14 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
 
     if (cursor < para.length) {
       const rest = para.slice(cursor).trim();
-      if (rest) segments.push({ kind: "text", value: rest });
+      if (rest) segments.push({ kind: "text", value: rest, style: currentStyle });
     }
 
     for (let sIdx = 0; sIdx < segments.length; sIdx++) {
       const seg = segments[sIdx];
       if (!seg) continue;
 
-      if (seg.kind === "pause" || seg.kind === "breath") {
+      if (seg.kind === "pause" || seg.kind === "breath" || seg.kind === "sigh" || seg.kind === "laugh") {
         chunks.push({
           index: chunks.length,
           text: "",
@@ -233,6 +241,7 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
             pauseAfterMs,
             isParagraphEnd,
             kind: "speech",
+            ...(seg.style && seg.style !== "neutral" ? { style: seg.style } : {}),
           });
         }
       }

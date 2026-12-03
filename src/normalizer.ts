@@ -1,4 +1,5 @@
 import { detectLanguage } from "./lang.js";
+import { applyPronunciationLexicon, getDefaultLexicon } from "./lexicon.js";
 import type { NormalizeOptions, NormalizeResult } from "./types.js";
 
 // ─── Turkish Number-to-Words ────────────────────────────────────────────────
@@ -228,17 +229,29 @@ export function normalizeForSpeech(
   const transformations: string[] = [];
   let text = input.replace(/\r\n/g, "\n");
 
-  // Protect explicit inline cues [pause 400ms] / [breath] and SSML <break/> tags
-  // using PUA sentinels so Markdown/HTML stripping and number expansion never alter them.
+  // Protect explicit inline cues ([pause 400ms], [breath], [sigh], [laugh], [whisper], [excited], [calm],
+  // plus Turkish aliases and SSML <break/> / <emphasis>) using PUA sentinels so Markdown/HTML stripping never alters them.
   const cues: string[] = [];
+  text = text.replace(/<emphasis\b[^>]*>([\s\S]*?)<\/emphasis>/gi, "[excited] $1 [/excited]");
   text = text.replace(
-    /\[(?:pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath)\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)\s*(ms|s)["'])?[^>]*\/?>/gi,
+    /\[(?:pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath|sigh|laugh|iç\s*çekiş|gülme|\/?(?:whisper|excited|calm|fısıldayarak|heyecanlı|sakin))\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)\s*(ms|s)["'])?[^>]*\/?>/gi,
     (m, num?: string, unit?: string) => {
       const token = `\uE000VOXLOOM_CUE_${cues.length}\uE001`;
       if (m.startsWith("<")) {
         cues.push(num && unit ? `[pause ${num}${unit.toLowerCase()}]` : "[pause]");
       } else {
-        cues.push(m.toLowerCase());
+        const lower = m.toLowerCase().replace(/\s+/g, " ");
+        const mapped =
+          lower === "[iç çekiş]" ? "[sigh]"
+          : lower === "[gülme]" ? "[laugh]"
+          : lower === "[fısıldayarak]" ? "[whisper]"
+          : lower === "[/fısıldayarak]" ? "[/whisper]"
+          : lower === "[heyecanlı]" ? "[excited]"
+          : lower === "[/heyecanlı]" ? "[/excited]"
+          : lower === "[sakin]" ? "[calm]"
+          : lower === "[/sakin]" ? "[/calm]"
+          : lower;
+        cues.push(mapped);
       }
       return token;
     },
@@ -430,6 +443,19 @@ export function normalizeForSpeech(
         text = text.replace(pattern, expanded);
       }
       if (text !== before) transformations.push(`expand-abbrev-${detected}`);
+    }
+  }
+
+  // Apply custom or opt-in built-in pronunciation lexicon (e.g. K8s -> Kubernetes, TCMB -> ...)
+  if (options.useDefaultLexicon || (options.lexicon && Object.keys(options.lexicon).length > 0)) {
+    const merged: Record<string, string> = {
+      ...(options.useDefaultLexicon ? getDefaultLexicon(detected) : {}),
+      ...(options.lexicon ?? {}),
+    };
+    const lexRes = applyPronunciationLexicon(text, merged);
+    if (lexRes.applied > 0) {
+      text = lexRes.text;
+      transformations.push(`lexicon-${lexRes.applied}`);
     }
   }
 

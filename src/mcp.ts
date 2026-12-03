@@ -105,7 +105,7 @@ export function createMcpHandler(engine: VoxLoom = new VoxLoom()) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "voxloom", version: "0.2.0" },
+          serverInfo: { name: "voxloom", version: "0.3.0" },
         },
       };
     }
@@ -204,6 +204,8 @@ async function executeTool(
       bytes: result.audio.byteLength,
       normalizedText: result.normalizedText,
       metrics: result.metrics,
+      timestamps: result.timestamps,
+      srt: result.srt,
       elapsedMs: result.elapsedMs,
       savedTo,
       audioBase64: savedTo ? undefined : Buffer.from(result.audio).toString("base64"),

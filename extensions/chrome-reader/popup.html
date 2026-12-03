@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>VoxLoom Natural Reader</title>
+  <style>
+    body { width: 290px; margin: 0; padding: 14px; font-family: system-ui, sans-serif; background: #F6F5F1; color: #111316; }
+    h1 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #C93B14; display: inline-block; }
+    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #525965; margin: 10px 0 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #C8CDD4; background: #fff; font-size: 13px; }
+    button { margin-top: 12px; width: 100%; padding: 8px; background: #111316; color: #F6F5F1; border: 0; font-weight: 600; cursor: pointer; }
+    button:hover { background: #C93B14; }
+    #msg { font-size: 11px; color: #525965; margin-top: 8px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <h1><span class="dot"></span> VoxLoom Natural Reader</h1>
+  <label for="server">Local VoxLoom Server</label>
+  <input id="server" value="http://127.0.0.1:8880" />
+  <label for="voice">Voice</label>
+  <select id="voice">
+    <option value="auto">Auto (Turkish / English)</option>
+    <option value="qwen3_turkish">qwen3_turkish (2B Turkish)</option>
+    <option value="chatterbox_tr">chatterbox_tr (MIT Turkish)</option>
+    <option value="tr_fahrettin">tr_fahrettin (Turkish ONNX)</option>
+    <option value="af_heart">af_heart (US Flagship)</option>
+    <option value="am_michael">am_michael (US Baritone)</option>
+  </select>
+  <label for="profile">Mastering Profile</label>
+  <select id="profile">
+    <option value="warm">Warm Studio (EQ + De-Ess + Booth)</option>
+    <option value="intimate">Intimate Podcast</option>
+    <option value="broadcast">Broadcast Crisp</option>
+  </select>
+  <button id="save">Save &amp; Test Connection</button>
+  <div id="msg">Select text on any page -> Right-click -> Read aloud with VoxLoom.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

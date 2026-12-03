@@ -7,7 +7,9 @@ export type BackendId =
   | "openai"
   | "custom";
 
-export type MasteringProfile = "warm" | "broadcast" | "natural" | "raw";
+export type MasteringProfile = "warm" | "broadcast" | "intimate" | "natural" | "raw";
+
+export type ExpressiveStyle = "neutral" | "whisper" | "excited" | "calm";
 
 export type AudioFormat = "wav" | "pcm";
 
@@ -44,6 +46,10 @@ export interface NormalizeOptions {
   readonly expandAbbreviations?: boolean;
   /** Convert raw URLs into concise spoken hostnames. Default: true. */
   readonly cleanUrls?: boolean;
+  /** Custom word/term pronunciation replacements (e.g. { K8s: "Kubernetes" }). */
+  readonly lexicon?: Readonly<Record<string, string>>;
+  /** Apply built-in technical & brand pronunciation lexicon when no custom override matches. Default: false. */
+  readonly useDefaultLexicon?: boolean;
 }
 
 export interface NormalizeResult {
@@ -58,7 +64,9 @@ export interface SpeechChunk {
   readonly text: string;
   readonly pauseAfterMs: number;
   readonly isParagraphEnd: boolean;
-  readonly kind: "speech" | "pause" | "breath";
+  readonly kind: "speech" | "pause" | "breath" | "sigh" | "laugh";
+  /** Optional expressive vocal delivery style derived from inline tags like [whisper] or [excited]. */
+  readonly style?: ExpressiveStyle;
 }
 
 export interface DialogueTurn {
@@ -67,12 +75,29 @@ export interface DialogueTurn {
   readonly voice?: string;
   readonly text: string;
   readonly pauseAfterMs: number;
+  /** Optional stereo pan position (-1.0 left .. 0.0 center .. +1.0 right). */
+  readonly pan?: number;
+}
+
+export interface WordTiming {
+  readonly word: string;
+  readonly startSec: number;
+  readonly endSec: number;
+}
+
+export interface SubtitleCue {
+  readonly index: number;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly text: string;
+  readonly speaker?: string;
+  readonly words: readonly WordTiming[];
 }
 
 export interface MasteringOptions {
   /** Enable studio vocal mastering pipeline. Default: true. */
   readonly enabled?: boolean;
-  /** Acoustic EQ & dynamics profile: 'warm' (studio mic warmth + de-shimmer), 'broadcast', 'natural', or 'raw'. Default: 'warm'. */
+  /** Acoustic EQ & dynamics profile: 'warm' (studio mic warmth + de-shimmer), 'broadcast', 'intimate', 'natural', or 'raw'. Default: 'warm'. */
   readonly profile?: MasteringProfile;
   /** Target integrated loudness in LUFS (ITU-R BS.1770). Default: -16. */
   readonly targetLufs?: number;
@@ -80,6 +105,10 @@ export interface MasteringOptions {
   readonly peakCeilingDb?: number;
   /** Apply vocal warmth & de-shimmer biquad EQ. Default: true. */
   readonly vocalEq?: boolean;
+  /** Apply dynamic 5.5-8.8 kHz sibilance de-esser (tames harsh s/sh/ch). Default: true. */
+  readonly deEsser?: boolean;
+  /** Apply subtle treated vocal-booth early reflections to eliminate dry vacuum sterility. Default: true. */
+  readonly studioAmbience?: boolean;
   /** Apply gentle studio vocal compression for natural syllable cohesion. Default: true. */
   readonly compressor?: boolean;
   /** Add subtle studio room-tone (-62 dBFS) during stitched pauses. Default: true. */
@@ -92,6 +121,12 @@ export interface MasteringOptions {
 
 export interface AudioBufferData {
   readonly samples: Float32Array;
+  readonly sampleRate: number;
+}
+
+export interface StereoAudioBufferData {
+  readonly left: Float32Array;
+  readonly right: Float32Array;
   readonly sampleRate: number;
 }
 
@@ -114,15 +149,19 @@ export interface SynthesisRequest {
   readonly master?: boolean | MasteringOptions;
   readonly sampleRate?: number;
   readonly maxChunkChars?: number;
+  /** Optional custom pronunciation lexicon map applied during normalization. */
+  readonly lexicon?: Readonly<Record<string, string>>;
+  /** Enable content-addressed SHA-256 cache lookup/store when cache is configured on engine. Default: true. */
+  readonly cache?: boolean;
   /** Optional natural-language vocal acting/style prompt (e.g. Qwen3-TTS 'Warm Turkish podcast host'). */
   readonly instruct?: string;
   /** Optional emotion label (e.g. Ahenk 'warm' | 'happy' | 'calm' | 'neutral'). */
   readonly emotion?: string;
-  /** Optional expressiveness / emotion exaggeration 0.0–1.0 (Chatterbox Multilingual). */
+  /** Optional expressiveness / emotion exaggeration 0.0-1.0 (Chatterbox Multilingual). */
   readonly exaggeration?: number;
-  /** Optional CFG pacing weight 0.1–1.0 (Chatterbox Multilingual). */
+  /** Optional CFG pacing weight 0.1-1.0 (Chatterbox Multilingual). */
   readonly cfgWeight?: number;
-  /** Optional path or URL to a 3–10s reference voice clip for zero-shot cloning (Qwen3-TTS / Chatterbox). */
+  /** Optional path or URL to a 3-10s reference voice clip for zero-shot cloning (Qwen3-TTS / Chatterbox). */
   readonly referenceAudio?: string;
 }
 
@@ -138,6 +177,16 @@ export interface SynthesisResult {
   readonly chunks: readonly SpeechChunk[];
   readonly metrics: MasteringMetrics;
   readonly elapsedMs: number;
+  /** Sample-accurate sentence/chunk cues and estimated word timings. */
+  readonly timestamps: readonly SubtitleCue[];
+  /** Standard SubRip (.srt) subtitle text. */
+  readonly srt: string;
+  /** Standard WebVTT (.vtt) subtitle text. */
+  readonly vtt: string;
+  /** True when returned instantaneously from the content-addressed audio cache. */
+  readonly cached?: boolean;
+  /** Output channel count (1 for mono speech, 2 for stereo podcast/dialogue). */
+  readonly channels?: 1 | 2;
 }
 
 export interface StreamAudioChunk {
@@ -148,6 +197,8 @@ export interface StreamAudioChunk {
   readonly wav: Uint8Array;
   readonly sampleRate: number;
   readonly pauseAfterMs: number;
+  readonly startSec?: number;
+  readonly endSec?: number;
 }
 
 export interface TtsBackend {
@@ -160,6 +211,7 @@ export interface TtsBackend {
     lang: string;
     speed: number;
     blend?: readonly VoiceBlendComponent[];
+    style?: ExpressiveStyle;
     instruct?: string;
     emotion?: string;
     exaggeration?: number;

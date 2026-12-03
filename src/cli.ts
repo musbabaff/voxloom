@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { synthesizeAudiobook } from "./audiobook.js";
 import { chunkSpeechText } from "./chunker.js";
+import { runDoctor } from "./doctor.js";
 import {
   AhenkBackend,
   ChatterboxBackend,
@@ -12,42 +14,55 @@ import {
   Qwen3TtsBackend,
   VoxLoom,
 } from "./engine.js";
+import { loadLexiconFile } from "./lexicon.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { startVoxLoomServer } from "./server.js";
 import type { BackendId, MasteringProfile, TtsBackend } from "./types.js";
 import { listVoices } from "./voices.js";
+import { decodeWav } from "./wav.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
 Usage:
-  voxloom speak <text> [options]      Synthesize natural, -16 LUFS mastered WAV speech
-  voxloom dialogue <file> [options]   Synthesize a multi-speaker [Speaker]: script
-  voxloom normalize <text> [options]  Inspect spoken-text normalization & prosody chunks
-  voxloom voices [options]            List 60+ open-weight neural voices (Turkish, English, 20+ langs)
-  voxloom serve [options]             Start an OpenAI-compatible /v1/audio/speech HTTP server
-  voxloom mcp [options]               Start the MCP JSON-RPC stdio server for AI agents
+  voxloom speak <text> [options]        Synthesize -16 LUFS mastered WAV + optional SRT/VTT subtitles
+  voxloom podcast <file> [options]      Render multi-speaker stereo podcast with optional music ducking
+  voxloom dialogue <file> [options]     Alias for podcast / multi-speaker [Speaker]: script synthesis
+  voxloom audiobook <file.md> [options] Split Markdown chapters into mastered WAV + SRT audiobook files
+  voxloom normalize <text> [options]    Inspect spoken-text normalization, lexicon & prosody chunks
+  voxloom voices [options]              List 71 open-weight neural voices (Turkish, English, 35+ langs)
+  voxloom doctor [--json]               Detect GPU, Python, Piper, and local Chatterbox/Qwen3/Ahenk servers
+  voxloom serve [options]               Start OpenAI-compatible /v1/audio/speech + SSE /v1/audio/stream server
+  voxloom mcp [options]                 Start the MCP JSON-RPC stdio server for AI agents
 
 Options:
   -o, --out <file>          Output WAV path (default: out.wav)
+      --out-dir <dir>       Output directory for audiobook chapters (default: ./audiobook)
+      --srt <file>          Write sample-accurate SubRip (.srt) subtitles alongside audio
+      --vtt <file>          Write WebVTT (.vtt) subtitles alongside audio
   -v, --voice <id>          Voice ID, OpenAI alias, or blend (e.g. af_heart:0.65+af_bella:0.35)
   -l, --lang <code>         ISO 639-1 code (tr, en, es, fr, de, ja, zh, hi...) or auto
-  -s, --speed <num>         Speaking speed 0.5–2.0 (default: 1.0)
-  -b, --backend <id>          Backend: qwen3 | chatterbox | ahenk | kokoro | piper | openai
-      --qwen-url <url>        Local Qwen3-TTS server (native Turkish + 10 langs, 3s cloning)
-      --chatterbox-url <url>  Local Chatterbox Multilingual server (Turkish + 23 langs, emotion)
-      --ahenk-url <url>       Local Ahenk Turkish VoxCPM2 / Cep server
-      --openai-url <url>      OpenAI-compatible speech endpoint (e.g. http://127.0.0.1:8880/v1)
-      --openai-model <id>     Model name for OpenAI-compatible backend (default: tts-1)
-      --piper-dir <dir>       Directory holding Piper .onnx models
-      --instruct <prompt>     Vocal acting/style prompt (Qwen3-TTS)
-      --emotion <name>        Emotion preset (Ahenk: warm|happy|calm|neutral)
-      --exaggeration <0-1>    Expressiveness level (Chatterbox, default 0.55)
-      --ref-audio <path>      3-10s reference clip for zero-shot voice cloning
-      --profile <name>        Mastering EQ profile: warm | broadcast | natural | raw
-      --voices <k=v,...>      Speaker-to-voice map for dialogue (e.g. Host=af_heart,Guest=am_michael)
+  -s, --speed <num>         Speaking speed 0.5-2.0 (default: 1.0)
+  -b, --backend <id>        Backend: qwen3 | chatterbox | ahenk | kokoro | piper | openai
+      --qwen-url <url>      Local Qwen3-TTS server (native Turkish + 10 langs, 3s cloning)
+      --chatterbox-url <u>  Local Chatterbox Multilingual server (Turkish + 23 langs, emotion)
+      --ahenk-url <url>     Local Ahenk Turkish VoxCPM2 / Cep server
+      --openai-url <url>    OpenAI-compatible speech endpoint (e.g. http://127.0.0.1:8880/v1)
+      --openai-model <id>   Model name for OpenAI-compatible backend (default: tts-1)
+      --piper-dir <dir>     Directory holding Piper .onnx models
+      --instruct <prompt>   Vocal acting/style prompt (Qwen3-TTS)
+      --emotion <name>      Emotion preset (Ahenk: warm|happy|calm|neutral)
+      --exaggeration <0-1>  Expressiveness level (Chatterbox, default 0.55)
+      --ref-audio <path>    3-10s reference clip for zero-shot voice cloning
+      --profile <name>      Mastering profile: warm | broadcast | intimate | natural | raw
+      --lexicon <file>      Custom JSON pronunciation lexicon ({ "K8s": "Kubernetes" })
+      --default-lexicon     Apply built-in tech & finance pronunciation lexicon
+      --cache-dir <dir>     Enable persistent SHA-256 audio disk cache
+      --stereo              Render stereo podcast soundstage (Host left, Guest right)
+      --bed <music.wav>     Background music bed WAV mixed with automatic -18 dB speech ducking
+      --voices <k=v,...>    Speaker-to-voice map for dialogue (e.g. Host=af_heart,Guest=am_michael)
       --no-master           Disable -16 LUFS studio vocal mastering
       --no-normalize        Disable spoken-text normalization
       --port <num>          HTTP server port (default: 8880)
@@ -61,6 +76,17 @@ interface ParsedArgs {
   readonly positional: string[];
   readonly flags: Record<string, string | boolean>;
 }
+
+const BOOL_FLAGS = new Set([
+  "help",
+  "version",
+  "json",
+  "no-master",
+  "no-normalize",
+  "stdin",
+  "stereo",
+  "default-lexicon",
+]);
 
 function parseArgv(argv: readonly string[]): ParsedArgs {
   const positional: string[] = [];
@@ -77,7 +103,7 @@ function parseArgv(argv: readonly string[]): ParsedArgs {
       flags["help"] = true;
     } else if (arg === "--version") {
       flags["version"] = true;
-    } else if (arg === "--json" || arg === "--no-master" || arg === "--no-normalize" || arg === "--stdin") {
+    } else if (arg.startsWith("--") && BOOL_FLAGS.has(arg.slice(2))) {
       flags[arg.slice(2)] = true;
     } else {
       const map: Record<string, string> = {
@@ -137,7 +163,20 @@ function buildEngineFromFlags(flags: Record<string, string | boolean>): VoxLoom 
       modelsDir: typeof flags["piper-dir"] === "string" ? flags["piper-dir"] : undefined,
     }),
   );
-  return new VoxLoom({ backends });
+
+  const lexicon = typeof flags["lexicon"] === "string" ? loadLexiconFile(resolve(flags["lexicon"])) : undefined;
+  const useDefaultLexicon = flags["default-lexicon"] === true;
+  const cacheDir = typeof flags["cache-dir"] === "string" ? resolve(flags["cache-dir"]) : undefined;
+
+  return new VoxLoom({
+    backends,
+    cache: Boolean(cacheDir) || true,
+    cacheDir,
+    normalize: {
+      ...(lexicon ? { lexicon } : {}),
+      ...(useDefaultLexicon ? { useDefaultLexicon: true } : {}),
+    },
+  });
 }
 
 function parseVoiceMapFlag(raw: string | boolean | undefined): Record<string, string> | undefined {
@@ -170,6 +209,30 @@ export async function runCli(
   }
 
   try {
+    if (command === "doctor") {
+      const report = await runDoctor();
+      if (flags["json"]) {
+        out(`${JSON.stringify(report, null, 2)}\n`);
+        return 0;
+      }
+      out(`VoxLoom Doctor (v${VERSION})\n`);
+      out(`  Node.js:  ${report.nodeVersion} (${report.platform}/${report.arch})\n`);
+      out(`  GPU:      ${report.gpu.detected ? report.gpu.name : "None (CPU mode)"}\n`);
+      out(`  Python:   ${report.python.version}\n`);
+      out(`  Piper:    ${report.piperCli.detail}\n`);
+      out(`Local Endpoints:\n`);
+      for (const ep of report.endpoints) {
+        out(`  [${ep.reachable ? "ONLINE " : "offline"}] ${ep.name.padEnd(32)} ${ep.url} (${ep.detail})\n`);
+      }
+      if (report.recommendations.length > 0) {
+        out(`Next Steps:\n`);
+        for (const rec of report.recommendations) {
+          out(`  * ${rec}\n`);
+        }
+      }
+      return 0;
+    }
+
     if (command === "voices") {
       const lang = typeof flags["lang"] === "string" ? flags["lang"] : undefined;
       const backend = typeof flags["backend"] === "string" ? (flags["backend"] as BackendId) : undefined;
@@ -178,13 +241,13 @@ export async function runCli(
         out(`${JSON.stringify(voices, null, 2)}\n`);
         return 0;
       }
-      out(`ID               LANG   BACKEND  RATE    WEBGPU  DESCRIPTION\n`);
-      out(`${"-".repeat(86)}\n`);
+      out(`ID               LANG   BACKEND     RATE    WEBGPU  DESCRIPTION\n`);
+      out(`${"-".repeat(90)}\n`);
       for (const v of voices) {
         const line = [
           v.id.padEnd(16),
           v.locale.padEnd(6),
-          v.backend.padEnd(8),
+          v.backend.padEnd(11),
           `${v.sampleRate}Hz`.padEnd(7),
           (v.browserWebGpu ? "yes" : "local").padEnd(7),
           v.description,
@@ -198,11 +261,13 @@ export async function runCli(
     if (command === "normalize") {
       const text = positional.slice(1).join(" ").trim();
       if (!text) {
-        err("Usage: voxloom normalize <text> [--lang tr|en|auto] [--json]\n");
+        err("Usage: voxloom normalize <text> [--lang tr|en|auto] [--lexicon file.json] [--default-lexicon] [--json]\n");
         return 1;
       }
       const lang = typeof flags["lang"] === "string" ? flags["lang"] : "auto";
-      const result = normalizeSpeechText(text, { lang });
+      const lexicon = typeof flags["lexicon"] === "string" ? loadLexiconFile(resolve(flags["lexicon"])) : undefined;
+      const useDefaultLexicon = flags["default-lexicon"] === true;
+      const result = normalizeSpeechText(text, { lang, lexicon, useDefaultLexicon });
       const chunks = chunkSpeechText(result.normalized);
       if (flags["json"]) {
         out(`${JSON.stringify({ ...result, chunks }, null, 2)}\n`);
@@ -213,7 +278,8 @@ export async function runCli(
       out(`Transformations: ${result.transformations.join(", ") || "none"}\n`);
       out(`Chunks (${chunks.length}):\n`);
       for (const ch of chunks) {
-        out(`  [${ch.index}] (${ch.kind}, +${ch.pauseAfterMs}ms) ${ch.text || "[silence]"}\n`);
+        const styleTag = ch.style ? `, style=${ch.style}` : "";
+        out(`  [${ch.index}] (${ch.kind}${styleTag}, +${ch.pauseAfterMs}ms) ${ch.text || "[silence]"}\n`);
       }
       return 0;
     }
@@ -221,7 +287,7 @@ export async function runCli(
     if (command === "speak") {
       const text = positional.slice(1).join(" ").trim();
       if (!text) {
-        err("Usage: voxloom speak <text> [--out out.wav] [--voice af_heart]\n");
+        err("Usage: voxloom speak <text> [--out out.wav] [--srt out.srt] [--voice af_heart]\n");
         return 1;
       }
       const engine = buildEngineFromFlags(flags);
@@ -241,33 +307,104 @@ export async function runCli(
         normalize: !flags["no-normalize"],
       });
       await writeFile(outPath, res.audio);
+      if (typeof flags["srt"] === "string") {
+        await writeFile(resolve(flags["srt"]), res.srt, "utf8");
+      }
+      if (typeof flags["vtt"] === "string") {
+        await writeFile(resolve(flags["vtt"]), res.vtt, "utf8");
+      }
       out(
         `Wrote ${outPath} (${res.metrics.durationSec}s, ${res.sampleRate} Hz, ${res.metrics.outputLufs} LUFS, peak ${res.metrics.peakDb} dB, voice=${res.voice}, backend=${res.backend}, ${res.elapsedMs}ms)\n`,
       );
       return 0;
     }
 
-    if (command === "dialogue") {
+    if (command === "dialogue" || command === "podcast") {
       const fileArg = positional[1];
       if (!fileArg) {
-        err("Usage: voxloom dialogue <script.txt> [--out podcast.wav] [--voices Host=af_heart,Guest=am_michael]\n");
+        err("Usage: voxloom podcast <script.txt> [--out podcast.wav] [--stereo] [--srt ep.srt] [--bed music.wav]\n");
         return 1;
       }
       const script = await readFile(resolve(fileArg), "utf8");
       const engine = buildEngineFromFlags(flags);
-      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "dialogue.wav");
+      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : `${command}.wav`);
+      const profile = typeof flags["profile"] === "string" ? (flags["profile"] as MasteringProfile) : undefined;
+      let backgroundBedPcm: Float32Array | undefined;
+      let backgroundBedSampleRate: number | undefined;
+      if (typeof flags["bed"] === "string") {
+        const bedBytes = new Uint8Array(await readFile(resolve(flags["bed"])));
+        const decodedBed = decodeWav(bedBytes);
+        backgroundBedPcm = decodedBed.samples;
+        backgroundBedSampleRate = decodedBed.sampleRate;
+      }
       const res = await engine.dialogue(script, {
         lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
         voices: parseVoiceMapFlag(flags["voices"]),
         speed: typeof flags["speed"] === "string" ? Number(flags["speed"]) : undefined,
         backend: typeof flags["backend"] === "string" ? (flags["backend"] as BackendId) : undefined,
-        master: !flags["no-master"],
+        stereo: flags["stereo"] === true || command === "podcast",
+        backgroundBedPcm,
+        backgroundBedSampleRate,
+        master: flags["no-master"] ? false : profile ? { enabled: true, profile } : true,
         normalize: !flags["no-normalize"],
       });
       await writeFile(outPath, res.audio);
+      if (typeof flags["srt"] === "string") {
+        await writeFile(resolve(flags["srt"]), res.srt, "utf8");
+      }
+      if (typeof flags["vtt"] === "string") {
+        await writeFile(resolve(flags["vtt"]), res.vtt, "utf8");
+      }
       out(
-        `Wrote ${outPath} (${res.metrics.durationSec}s, ${res.metrics.outputLufs} LUFS, voices=${res.voice}, ${res.elapsedMs}ms)\n`,
+        `Wrote ${outPath} (${res.channels ?? 1}ch, ${res.metrics.durationSec}s, ${res.metrics.outputLufs} LUFS, voices=${res.voice}, ${res.elapsedMs}ms)\n`,
       );
+      return 0;
+    }
+
+    if (command === "audiobook") {
+      const fileArg = positional[1];
+      if (!fileArg) {
+        err("Usage: voxloom audiobook <book.md> [--out-dir ./audiobook] [--voice tr_fahrettin]\n");
+        return 1;
+      }
+      const markdown = await readFile(resolve(fileArg), "utf8");
+      const engine = buildEngineFromFlags(flags);
+      const outDir = resolve(typeof flags["out-dir"] === "string" ? flags["out-dir"] : "./audiobook");
+      await mkdir(outDir, { recursive: true });
+      const profile = typeof flags["profile"] === "string" ? (flags["profile"] as MasteringProfile) : undefined;
+      const book = await synthesizeAudiobook(engine, markdown, {
+        voice: typeof flags["voice"] === "string" ? flags["voice"] : undefined,
+        lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
+        speed: typeof flags["speed"] === "string" ? Number(flags["speed"]) : undefined,
+        backend: typeof flags["backend"] === "string" ? (flags["backend"] as BackendId) : undefined,
+        master: flags["no-master"] ? false : profile ? { enabled: true, profile } : true,
+      });
+      for (const ch of book.chapters) {
+        await writeFile(join(outDir, `${ch.slug}.wav`), ch.audio);
+        await writeFile(join(outDir, `${ch.slug}.srt`), ch.srt, "utf8");
+      }
+      await writeFile(
+        join(outDir, "manifest.json"),
+        JSON.stringify(
+          {
+            voice: book.voice,
+            lang: book.lang,
+            totalDurationSec: book.totalDurationSec,
+            chapters: book.chapters.map((c) => ({
+              index: c.index,
+              title: c.title,
+              file: `${c.slug}.wav`,
+              srt: `${c.slug}.srt`,
+              durationSec: c.durationSec,
+              outputLufs: c.outputLufs,
+            })),
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+      out(`Wrote ${book.chapters.length} chapter(s) to ${outDir} (total ${book.totalDurationSec}s, voice=${book.voice})\n`);
       return 0;
     }
 
@@ -276,10 +413,12 @@ export async function runCli(
       const host = typeof flags["host"] === "string" ? flags["host"] : "127.0.0.1";
       const port = typeof flags["port"] === "string" ? Number(flags["port"]) : 8880;
       const running = await startVoxLoomServer({ engine, host, port });
-      out(`VoxLoom OpenAI-compatible speech server listening at ${running.url}\n`);
-      out(`  Studio UI:  ${running.url}/\n`);
-      out(`  Speech API: POST ${running.url}/v1/audio/speech\n`);
-      out(`  Voices API: GET  ${running.url}/v1/voices\n`);
+      out(`VoxLoom v${VERSION} OpenAI-compatible speech server listening at ${running.url}\n`);
+      out(`  Studio UI:   ${running.url}/\n`);
+      out(`  Speech API:  POST ${running.url}/v1/audio/speech\n`);
+      out(`  Stream SSE:  POST ${running.url}/v1/audio/stream\n`);
+      out(`  Voices API:  GET  ${running.url}/v1/voices\n`);
+      out(`  Doctor API:  GET  ${running.url}/v1/doctor\n`);
       await new Promise<void>((resolveStop) => {
         const shutdown = () => {
           void running.close().finally(resolveStop);

@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { chunkSpeechText } from "./chunker.js";
+import { runDoctor } from "./doctor.js";
 import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
@@ -29,7 +30,7 @@ function setCorsHeaders(res: ServerResponse): void {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader(
     "Access-Control-Expose-Headers",
-    "X-VoxLoom-Voice, X-VoxLoom-Lang, X-VoxLoom-Backend, X-VoxLoom-Lufs, X-VoxLoom-Peak-Db, X-VoxLoom-Duration-Sec, X-VoxLoom-Elapsed-Ms",
+    "X-VoxLoom-Voice, X-VoxLoom-Lang, X-VoxLoom-Backend, X-VoxLoom-Lufs, X-VoxLoom-Peak-Db, X-VoxLoom-Duration-Sec, X-VoxLoom-Elapsed-Ms, X-VoxLoom-Cache, X-VoxLoom-Channels",
   );
 }
 
@@ -182,9 +183,20 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.2.0",
+        version: "0.3.0",
         voices: VOICE_CATALOG.length,
+        cache: engine.getCacheStats() ?? null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && path === "/v1/doctor") {
+      sendJson(res, 200, await runDoctor());
+      return;
+    }
+
+    if (req.method === "GET" && path === "/v1/cache/stats") {
+      sendJson(res, 200, engine.getCacheStats() ?? { enabled: false, hits: 0, misses: 0, entries: 0 });
       return;
     }
 
@@ -213,9 +225,69 @@ async function handleRequest(
         return;
       }
       const lang = typeof body["lang"] === "string" ? body["lang"] : "auto";
-      const norm = normalizeSpeechText(input, { lang });
+      const lexicon =
+        body["lexicon"] && typeof body["lexicon"] === "object" && !Array.isArray(body["lexicon"])
+          ? (body["lexicon"] as Record<string, string>)
+          : undefined;
+      const useDefaultLexicon = body["use_default_lexicon"] === true;
+      const norm = normalizeSpeechText(input, { lang, lexicon, useDefaultLexicon });
       const chunks = chunkSpeechText(norm.normalized);
       sendJson(res, 200, { ...norm, chunks });
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/audio/stream") {
+      const body = await readJsonBody(req, maxBodyBytes);
+      const input = typeof body["input"] === "string" ? body["input"] : typeof body["text"] === "string" ? body["text"] : "";
+      if (!input.trim()) {
+        sendJson(res, 400, { error: { message: "Field 'input' (non-empty string) is required." } });
+        return;
+      }
+
+      const voice = typeof body["voice"] === "string" ? body["voice"] : undefined;
+      const lang = typeof body["lang"] === "string" ? body["lang"] : "auto";
+      const speed = typeof body["speed"] === "number" ? body["speed"] : undefined;
+      const profile = typeof body["profile"] === "string" ? (body["profile"] as MasteringProfile) : undefined;
+      const master = body["master"] === false ? false : profile ? { enabled: true, profile } : true;
+      const lexicon =
+        body["lexicon"] && typeof body["lexicon"] === "object" && !Array.isArray(body["lexicon"])
+          ? (body["lexicon"] as Record<string, string>)
+          : undefined;
+      const instruct = typeof body["instruct"] === "string" ? body["instruct"] : undefined;
+      const emotion = typeof body["emotion"] === "string" ? body["emotion"] : undefined;
+      const exaggeration = typeof body["exaggeration"] === "number" ? body["exaggeration"] : undefined;
+      const referenceAudio = typeof body["reference_audio"] === "string" ? body["reference_audio"] : undefined;
+
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      for await (const chunk of engine.stream({
+        text: input,
+        voice,
+        lang,
+        speed,
+        master,
+        lexicon,
+        instruct,
+        emotion,
+        exaggeration,
+        referenceAudio,
+      })) {
+        const eventPayload = JSON.stringify({
+          index: chunk.index,
+          total: chunk.total,
+          text: chunk.text,
+          sampleRate: chunk.sampleRate,
+          startSec: chunk.startSec,
+          endSec: chunk.endSec,
+          audioBase64: Buffer.from(chunk.wav).toString("base64"),
+        });
+        res.write(`event: chunk\ndata: ${eventPayload}\n\n`);
+      }
+      res.write(`event: done\ndata: {"done":true}\n\n`);
+      res.end();
       return;
     }
 
@@ -231,12 +303,18 @@ async function handleRequest(
       const lang = typeof body["lang"] === "string" ? body["lang"] : "auto";
       const speed = typeof body["speed"] === "number" ? body["speed"] : undefined;
       const rawFmt = typeof body["response_format"] === "string" ? body["response_format"].toLowerCase() : "wav";
+      const wantJson = rawFmt === "json" || url.searchParams.get("timestamps") === "true";
       const format: AudioFormat = rawFmt === "pcm" ? "pcm" : "wav";
       const masterBool = typeof body["master"] === "boolean" ? body["master"] : true;
       const profile = typeof body["profile"] === "string" ? (body["profile"] as MasteringProfile) : undefined;
       const master = masterBool ? (profile ? { enabled: true, profile } : true) : false;
       const normalize = typeof body["normalize"] === "boolean" ? body["normalize"] : true;
       const dialogue = body["dialogue"] === true;
+      const stereo = body["stereo"] === true;
+      const lexicon =
+        body["lexicon"] && typeof body["lexicon"] === "object" && !Array.isArray(body["lexicon"])
+          ? (body["lexicon"] as Record<string, string>)
+          : undefined;
       const instruct = typeof body["instruct"] === "string" ? body["instruct"] : undefined;
       const emotion = typeof body["emotion"] === "string" ? body["emotion"] : undefined;
       const exaggeration = typeof body["exaggeration"] === "number" ? body["exaggeration"] : undefined;
@@ -244,8 +322,27 @@ async function handleRequest(
       const referenceAudio = typeof body["reference_audio"] === "string" ? body["reference_audio"] : undefined;
 
       const result = dialogue
-        ? await engine.dialogue(input, { lang, speed, format, master, normalize, instruct, emotion, exaggeration, cfgWeight, referenceAudio })
-        : await engine.speak({ text: input, voice, lang, speed, format, master, normalize, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
+        ? await engine.dialogue(input, { lang, speed, format, master, normalize, stereo, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio })
+        : await engine.speak({ text: input, voice, lang, speed, format, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
+
+      if (wantJson) {
+        sendJson(res, 200, {
+          voice: result.voice,
+          lang: result.lang,
+          backend: result.backend,
+          sampleRate: result.sampleRate,
+          channels: result.channels ?? 1,
+          cached: Boolean(result.cached),
+          normalizedText: result.normalizedText,
+          metrics: result.metrics,
+          elapsedMs: result.elapsedMs,
+          timestamps: result.timestamps,
+          srt: result.srt,
+          vtt: result.vtt,
+          audioBase64: Buffer.from(result.audio).toString("base64"),
+        });
+        return;
+      }
 
       res.statusCode = 200;
       res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
@@ -257,6 +354,8 @@ async function handleRequest(
       res.setHeader("X-VoxLoom-Peak-Db", String(result.metrics.peakDb));
       res.setHeader("X-VoxLoom-Duration-Sec", String(result.metrics.durationSec));
       res.setHeader("X-VoxLoom-Elapsed-Ms", String(result.elapsedMs));
+      res.setHeader("X-VoxLoom-Cache", result.cached ? "HIT" : "MISS");
+      res.setHeader("X-VoxLoom-Channels", String(result.channels ?? 1));
       res.end(Buffer.from(result.audio));
       return;
     }

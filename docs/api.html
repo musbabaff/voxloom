@@ -26,10 +26,11 @@
     <div class="wrap header-inner">
       <a class="brand" href="./">
         <span class="brand-word"><span class="brand-dot" aria-hidden="true"></span>voxloom</span>
-        <span class="brand-ver">v0.2.0</span>
+        <span class="brand-ver">v0.3.0</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a class="nav-link nav-link--hide-sm" href="./#audition">Audition</a>
+        <a class="nav-link nav-link--hide-sm" href="./#workbench">Workbench</a>
         <a class="nav-link nav-link--hide-sm" href="./#pipeline">Pipeline</a>
         <a class="nav-link nav-link--hide-sm" href="./#voices">Voices</a>
         <a class="nav-link" href="./api.html" aria-current="page">API &amp; CLI</a>
@@ -109,23 +110,33 @@
             <tbody>
               <tr>
                 <td data-label="Endpoint"><code>POST /v1/audio/speech</code></td>
-                <td data-label="Payload / Query"><code>{ model, input, voice, speed, response_format, lang, master, dialogue }</code></td>
-                <td data-label="Behavior &amp; Telemetry">Returns mastered <code>audio/wav</code> or <code>audio/pcm</code> plus headers <code>X-VoxLoom-Lufs</code>, <code>X-VoxLoom-Peak-Db</code>, <code>X-VoxLoom-Voice</code>, and <code>X-VoxLoom-Elapsed-Ms</code>.</td>
+                <td data-label="Payload / Query"><code>{ model, input, voice, speed, response_format, profile, lexicon, stereo, dialogue }</code></td>
+                <td data-label="Behavior &amp; Telemetry">Returns mastered <code>audio/wav</code>, <code>audio/pcm</code>, or <code>json</code> (base64 WAV + word timestamps + SRT/VTT) with headers <code>X-VoxLoom-Lufs</code>, <code>X-VoxLoom-Cache</code>, and <code>X-VoxLoom-Channels</code>.</td>
+              </tr>
+              <tr>
+                <td data-label="Endpoint"><code>POST /v1/audio/stream</code></td>
+                <td data-label="Payload / Query"><code>{ input, voice, lang, speed, profile, lexicon }</code></td>
+                <td data-label="Behavior &amp; Telemetry">Server-Sent Events (<code>text/event-stream</code>) emitting low-latency chunk events with base64 WAV plus <code>startSec</code> and <code>endSec</code> timestamps as each sentence completes.</td>
               </tr>
               <tr>
                 <td data-label="Endpoint"><code>GET /v1/voices</code></td>
                 <td data-label="Payload / Query"><code>?lang=tr&amp;backend=piper&amp;webgpu=true</code></td>
-                <td data-label="Behavior &amp; Telemetry">Lists matching open-weight voices (66 total) plus the <code>openaiAliases</code> map (alloy, nova, shimmer, onyx, echo, fable).</td>
+                <td data-label="Behavior &amp; Telemetry">Lists matching open-weight voices (71 total) plus the <code>openaiAliases</code> map (alloy, nova, shimmer, onyx, echo, fable).</td>
               </tr>
               <tr>
                 <td data-label="Endpoint"><code>POST /v1/normalize</code></td>
-                <td data-label="Payload / Query"><code>{ input, lang }</code></td>
-                <td data-label="Behavior &amp; Telemetry">Runs offline spoken-text normalization and prosody chunking without loading neural model weights.</td>
+                <td data-label="Payload / Query"><code>{ input, lang, lexicon, use_default_lexicon }</code></td>
+                <td data-label="Behavior &amp; Telemetry">Runs offline spoken-text normalization, expressive cue parsing, lexicon substitution, and prosody chunking.</td>
+              </tr>
+              <tr>
+                <td data-label="Endpoint"><code>GET /v1/doctor</code> &amp; <code>/v1/cache/stats</code></td>
+                <td data-label="Payload / Query">None</td>
+                <td data-label="Behavior &amp; Telemetry">Reports local GPU, Python, Piper, sidecar server reachability, and SHA-256 audio cache hit/miss counts.</td>
               </tr>
               <tr>
                 <td data-label="Endpoint"><code>GET /health</code></td>
                 <td data-label="Payload / Query">None</td>
-                <td data-label="Behavior &amp; Telemetry">Returns service status, package version, and registered catalog count for container health checks.</td>
+                <td data-label="Behavior &amp; Telemetry">Returns service status, version 0.3.0, voice catalog count, and cache summary for Docker health checks.</td>
               </tr>
             </tbody>
           </table>
@@ -217,33 +228,38 @@ const res = await vox.speak({ text: "Merhaba! [breath] Hazır mıyız?", voice: 
             <tbody>
               <tr>
                 <td data-label="CLI / MCP"><code>voxloom speak</code> / <code>speak_text</code></td>
-                <td data-label="Purpose">Synthesize normalized, -16 LUFS mastered WAV speech.</td>
-                <td data-label="Key Options"><code>--voice</code>, <code>--lang</code>, <code>--speed</code>, <code>--out</code>, <code>--no-master</code></td>
+                <td data-label="Purpose">Synthesize mastered WAV speech with optional SRT/VTT subtitles and lexicon.</td>
+                <td data-label="Key Options"><code>--voice</code>, <code>--profile warm|intimate</code>, <code>--srt</code>, <code>--vtt</code>, <code>--lexicon</code></td>
               </tr>
               <tr>
-                <td data-label="CLI / MCP"><code>voxloom dialogue</code> / <code>synthesize_dialogue</code></td>
-                <td data-label="Purpose">Render multi-speaker <code>[Speaker]: ...</code> scripts with turn pauses.</td>
-                <td data-label="Key Options"><code>--voices Host=af_heart,Guest=am_michael</code></td>
+                <td data-label="CLI / MCP"><code>voxloom podcast</code> / <code>synthesize_dialogue</code></td>
+                <td data-label="Purpose">Render stereo multi-speaker shows with speaker panning and optional music ducking.</td>
+                <td data-label="Key Options"><code>--stereo</code>, <code>--bed music.wav</code>, <code>--srt ep.srt</code>, <code>--voices Host=af_heart</code></td>
+              </tr>
+              <tr>
+                <td data-label="CLI / MCP"><code>voxloom audiobook</code></td>
+                <td data-label="Purpose">Split Markdown chapter headings into mastered WAV chapters, SRT files, and manifest.json.</td>
+                <td data-label="Key Options"><code>--out-dir ./audiobook</code>, <code>--voice tr_fahrettin</code></td>
+              </tr>
+              <tr>
+                <td data-label="CLI / MCP"><code>voxloom doctor</code></td>
+                <td data-label="Purpose">Detect NVIDIA/Apple GPU, Python, Piper CLI, and local Chatterbox/Qwen3/Ahenk servers.</td>
+                <td data-label="Key Options"><code>--json</code></td>
               </tr>
               <tr>
                 <td data-label="CLI / MCP"><code>voxloom normalize</code> / <code>normalize_speech</code></td>
-                <td data-label="Purpose">Expand Turkish and English numbers, currencies, dates, and URLs offline.</td>
-                <td data-label="Key Options"><code>--lang tr|en|auto</code>, <code>--json</code></td>
+                <td data-label="Purpose">Expand Turkish and English numbers, currencies, dates, expressive cues, and lexicons offline.</td>
+                <td data-label="Key Options"><code>--lang tr|en|auto</code>, <code>--default-lexicon</code>, <code>--json</code></td>
               </tr>
               <tr>
                 <td data-label="CLI / MCP"><code>voxloom voices</code> / <code>list_voices</code></td>
-                <td data-label="Purpose">Inspect all 66 open-weight voices and WebGPU readiness.</td>
-                <td data-label="Key Options"><code>--lang</code>, <code>--backend kokoro|piper</code>, <code>--json</code></td>
+                <td data-label="Purpose">Inspect all 71 open-weight voices and WebGPU/WASM readiness.</td>
+                <td data-label="Key Options"><code>--lang</code>, <code>--backend qwen3|chatterbox|kokoro|piper</code>, <code>--json</code></td>
               </tr>
               <tr>
-                <td data-label="CLI / MCP"><code>voxloom serve</code></td>
-                <td data-label="Purpose">Start the local OpenAI-compatible <code>/v1/audio/speech</code> HTTP server.</td>
-                <td data-label="Key Options"><code>--port 8880</code>, <code>--host 127.0.0.1</code>, <code>--openai-url</code></td>
-              </tr>
-              <tr>
-                <td data-label="CLI / MCP"><code>voxloom mcp</code></td>
-                <td data-label="Purpose">Run the Model Context Protocol JSON-RPC 2.0 stdio server for AI agents.</td>
-                <td data-label="Key Options"><code>--piper-dir</code>, <code>--openai-url</code></td>
+                <td data-label="CLI / MCP"><code>voxloom serve</code> &amp; <code>voxloom mcp</code></td>
+                <td data-label="Purpose">Start the OpenAI-compatible HTTP + SSE server (with SHA-256 disk cache) or MCP stdio server.</td>
+                <td data-label="Key Options"><code>--port 8880</code>, <code>--cache-dir .cache</code>, <code>--qwen-url</code>, <code>--chatterbox-url</code></td>
               </tr>
             </tbody>
           </table>

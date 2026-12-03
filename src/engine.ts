@@ -2,14 +2,25 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { AudioCache, type AudioCacheStats } from "./cache.js";
 import { chunkSpeechText } from "./chunker.js";
 import { parseDialogueScript, type ParseDialogueOptions } from "./dialogue.js";
-import { masterAudio, resamplePcm, stitchSegments, type StitchSegment } from "./dsp.js";
+import {
+  applyExpressiveStyle,
+  masterAudio,
+  mixStereoDialogue,
+  mixWithBackgroundDucking,
+  resamplePcm,
+  stitchSegments,
+  type StitchSegment,
+} from "./dsp.js";
 import { detectLanguage } from "./lang.js";
 import { normalizeSpeechText } from "./normalizer.js";
+import { buildSubtitleCues, formatSrt, formatVtt, type TimedSpeechSegment } from "./subtitles.js";
 import type {
   AudioBufferData,
   BackendId,
+  ExpressiveStyle,
   MasteringOptions,
   NormalizeOptions,
   StreamAudioChunk,
@@ -19,7 +30,27 @@ import type {
   VoiceBlendComponent,
 } from "./types.js";
 import { getVoice, resolveVoice } from "./voices.js";
-import { decodePcm16, decodeWav, encodePcm16, encodeWav } from "./wav.js";
+import { decodePcm16, decodeWav, encodePcm16, encodeStereoWav, encodeWav } from "./wav.js";
+
+/**
+ * Linearly interpolates multiple 256-float latent speaker style tensors
+ * (used for true artifact-free Kokoro voice design without waveform phasing).
+ */
+export function blendStyleVectors(
+  components: ReadonlyArray<{ readonly weight: number; readonly vector: Float32Array }>,
+): Float32Array {
+  if (components.length === 0) return new Float32Array(256);
+  const dim = components[0]!.vector.length;
+  const totalWeight = components.reduce((sum, c) => sum + Math.max(0, c.weight), 0) || 1;
+  const blended = new Float32Array(dim);
+  for (const c of components) {
+    const w = Math.max(0, c.weight) / totalWeight;
+    for (let i = 0; i < dim; i++) {
+      blended[i] = (blended[i] ?? 0) + (c.vector[i] ?? 0) * w;
+    }
+  }
+  return blended;
+}
 
 export interface KokoroBackendOptions {
   readonly modelId?: string;
@@ -491,12 +522,32 @@ export interface VoxLoomOptions {
   readonly defaultSpeed?: number;
   readonly mastering?: MasteringOptions;
   readonly normalize?: NormalizeOptions;
+  /** Optional content-addressed SHA-256 cache (pass true for in-memory LRU, or an AudioCache instance). */
+  readonly cache?: boolean | AudioCache;
+  /** Optional disk directory for persistent SHA-256 audio caching across restarts. */
+  readonly cacheDir?: string;
+}
+
+export interface DialogueSynthesisOptions
+  extends ParseDialogueOptions,
+    Omit<SynthesisRequest, "text" | "voice"> {
+  /** Render stereo WAV with subtle equal-power speaker panning (e.g. Host left, Guest right). */
+  readonly stereo?: boolean;
+  /** Optional explicit speaker pan positions (-1.0 left .. +1.0 right). */
+  readonly speakerPans?: Readonly<Record<string, number>>;
+  /** Optional mono background music bed PCM mixed underneath speech with automatic sidechain ducking. */
+  readonly backgroundBedPcm?: Float32Array;
+  /** Background music bed sample rate (defaults to output sample rate). */
+  readonly backgroundBedSampleRate?: number;
+  /** Background music bed nominal level in dBFS before ducking (default -15 dB). */
+  readonly bedLevelDb?: number;
 }
 
 /**
  * Main VoxLoom speech engine. Orchestrates automatic language detection,
- * spoken-text normalization, prosody-aware chunking, multi-backend synthesis,
- * room-tone stitching, and -16 LUFS studio vocal mastering.
+ * spoken-text normalization, pronunciation lexicon, prosody-aware chunking,
+ * content-addressed caching, multi-backend synthesis, sample-accurate subtitle
+ * generation, room-tone stitching, and -16 LUFS studio vocal mastering.
  */
 export class VoxLoom {
   private readonly backends: TtsBackend[];
@@ -504,6 +555,7 @@ export class VoxLoom {
   private readonly defaultSpeed: number;
   private readonly defaultMastering: MasteringOptions;
   private readonly defaultNormalize: NormalizeOptions;
+  private readonly audioCache?: AudioCache;
 
   public constructor(options: VoxLoomOptions = {}) {
     this.backends = options.backends
@@ -513,6 +565,16 @@ export class VoxLoom {
     this.defaultSpeed = options.defaultSpeed ?? 1.0;
     this.defaultMastering = options.mastering ?? {};
     this.defaultNormalize = options.normalize ?? {};
+    if (options.cache instanceof AudioCache) {
+      this.audioCache = options.cache;
+    } else if (options.cache === true || options.cacheDir) {
+      this.audioCache = new AudioCache({ diskDir: options.cacheDir });
+    }
+  }
+
+  /** Returns cache hit/miss statistics when content-addressed caching is enabled. */
+  public getCacheStats(): AudioCacheStats | undefined {
+    return this.audioCache?.stats();
   }
 
   /** Registers an additional backend (prepended so user backends take priority). */
@@ -556,12 +618,21 @@ export class VoxLoom {
 
   private preparePipeline(request: SynthesisRequest) {
     const rawLang = request.lang && request.lang !== "auto" ? request.lang : detectLanguage(request.text).lang;
+    const baseLexicon =
+      this.defaultNormalize.lexicon || request.lexicon
+        ? { ...(this.defaultNormalize.lexicon ?? {}), ...(request.lexicon ?? {}) }
+        : undefined;
     const normOpt: NormalizeOptions | false =
       request.normalize === false
         ? false
         : typeof request.normalize === "object"
-          ? { ...this.defaultNormalize, ...request.normalize, lang: rawLang }
-          : { ...this.defaultNormalize, lang: rawLang };
+          ? {
+              ...this.defaultNormalize,
+              ...request.normalize,
+              lang: rawLang,
+              ...(baseLexicon ? { lexicon: { ...baseLexicon, ...(request.normalize.lexicon ?? {}) } } : {}),
+            }
+          : { ...this.defaultNormalize, lang: rawLang, ...(baseLexicon ? { lexicon: baseLexicon } : {}) };
 
     const norm =
       normOpt === false
@@ -583,7 +654,7 @@ export class VoxLoom {
     return { norm, resolved, backend, chunks, speed, masterCfg };
   }
 
-  /** Synthesizes text end-to-end into mastered WAV or PCM16 audio with metrics. */
+  /** Synthesizes text end-to-end into mastered WAV or PCM16 audio with timestamps, SRT/VTT, and metrics. */
   public async speak(request: SynthesisRequest): Promise<SynthesisResult> {
     const t0 = performance.now();
     const { norm, resolved, backend, chunks, speed, masterCfg } = this.preparePipeline(request);
@@ -592,25 +663,69 @@ export class VoxLoom {
       throw new Error("Cannot synthesize empty text.");
     }
 
+    const format = request.format ?? "wav";
+    const useCache = Boolean(this.audioCache) && request.cache !== false;
+    const cacheKey = useCache
+      ? AudioCache.computeKey({
+          text: norm.normalized,
+          voice: resolved.voiceId,
+          lang: norm.lang,
+          backend: backend.id,
+          speed,
+          format,
+          sampleRate: request.sampleRate ?? 0,
+          master: masterCfg,
+          instruct: request.instruct ?? "",
+          emotion: request.emotion ?? "",
+          exaggeration: request.exaggeration ?? "",
+          cfgWeight: request.cfgWeight ?? "",
+          referenceAudio: request.referenceAudio ?? "",
+        })
+      : "";
+
+    if (useCache && this.audioCache) {
+      const hit = this.audioCache.get(cacheKey);
+      if (hit) return hit;
+    }
+
     const segments: StitchSegment[] = [];
+    const timedMeta: Array<{ readonly text: string; readonly pcmLen: number; readonly pauseMs: number }> = [];
     let outputRate = request.sampleRate ?? resolved.spec?.sampleRate ?? 24000;
     let detectedRate = false;
 
     for (const chunk of chunks) {
       if (chunk.kind !== "speech") {
         segments.push({ pcm: new Float32Array(0), pauseAfterMs: chunk.pauseAfterMs, kind: chunk.kind });
+        timedMeta.push({ text: "", pcmLen: 0, pauseMs: chunk.pauseAfterMs });
         continue;
       }
+
+      const chunkStyle: ExpressiveStyle | undefined = chunk.style;
+      const effectiveSpeed =
+        chunkStyle === "whisper" ? Math.max(0.6, speed * 0.9)
+        : chunkStyle === "excited" ? Math.min(1.6, speed * 1.07)
+        : chunkStyle === "calm" ? Math.max(0.65, speed * 0.93)
+        : speed;
+
+      const stylePrompt =
+        chunkStyle && !request.instruct
+          ? chunkStyle === "whisper"
+            ? "Soft, intimate whisper close to the microphone"
+            : chunkStyle === "excited"
+              ? "Warm, lively and enthusiastic delivery"
+              : "Calm, measured, soothing tone"
+          : request.instruct;
 
       const raw = await backend.synthesizeChunk({
         text: chunk.text,
         voice: resolved.voiceId,
         lang: norm.lang,
-        speed,
+        speed: effectiveSpeed,
         blend: resolved.blend,
-        instruct: request.instruct,
-        emotion: request.emotion,
-        exaggeration: request.exaggeration,
+        style: chunkStyle,
+        instruct: stylePrompt,
+        emotion: request.emotion ?? (chunkStyle === "excited" ? "happy" : chunkStyle === "calm" ? "calm" : undefined),
+        exaggeration: request.exaggeration ?? (chunkStyle === "excited" ? 0.72 : undefined),
         cfgWeight: request.cfgWeight,
         referenceAudio: request.referenceAudio,
       });
@@ -620,20 +735,41 @@ export class VoxLoom {
         detectedRate = true;
       }
 
-      const aligned =
+      let aligned =
         raw.sampleRate === outputRate
           ? raw.samples
           : resamplePcm(raw.samples, raw.sampleRate, outputRate);
 
+      if (chunkStyle && (backend.id === "kokoro" || backend.id === "piper" || backend.id === "custom")) {
+        aligned = applyExpressiveStyle(aligned, outputRate, chunkStyle);
+      }
+
       segments.push({ pcm: aligned, pauseAfterMs: chunk.pauseAfterMs, kind: "speech" });
+      timedMeta.push({ text: chunk.text, pcmLen: aligned.length, pauseMs: chunk.pauseAfterMs });
     }
 
     const stitched = stitchSegments(segments, outputRate, masterCfg);
     const mastered = masterAudio(stitched, outputRate, masterCfg);
-    const format = request.format ?? "wav";
     const audio = format === "pcm" ? encodePcm16(mastered.samples) : encodeWav(mastered.samples, outputRate);
 
-    return {
+    // Build sample-accurate subtitle cues
+    const timedSegments: TimedSpeechSegment[] = [];
+    let sampleCursor = 0;
+    for (const item of timedMeta) {
+      if (item.pcmLen > 0 && item.text) {
+        timedSegments.push({
+          text: item.text,
+          startSec: sampleCursor / outputRate,
+          endSec: (sampleCursor + item.pcmLen) / outputRate,
+        });
+      }
+      sampleCursor += item.pcmLen + Math.round((item.pauseMs / 1000) * outputRate);
+    }
+    const timestamps = buildSubtitleCues(timedSegments);
+    const srt = formatSrt(timestamps);
+    const vtt = formatVtt(timestamps);
+
+    const result: SynthesisResult = {
       audio,
       pcm: mastered.samples,
       sampleRate: outputRate,
@@ -645,7 +781,18 @@ export class VoxLoom {
       chunks,
       metrics: mastered.metrics,
       elapsedMs: Number((performance.now() - t0).toFixed(1)),
+      timestamps,
+      srt,
+      vtt,
+      cached: false,
+      channels: 1,
     };
+
+    if (useCache && this.audioCache) {
+      this.audioCache.set(cacheKey, result);
+    }
+
+    return result;
   }
 
   /** Streams synthesized audio chunk-by-chunk as soon as each sentence completes. */
@@ -653,9 +800,13 @@ export class VoxLoom {
     const { norm, resolved, backend, chunks, speed, masterCfg } = this.preparePipeline(request);
     let outputRate = request.sampleRate ?? resolved.spec?.sampleRate ?? 24000;
     let detectedRate = false;
+    let elapsedSec = 0;
 
     for (const chunk of chunks) {
-      if (chunk.kind !== "speech") continue;
+      if (chunk.kind !== "speech") {
+        elapsedSec += chunk.pauseAfterMs / 1000;
+        continue;
+      }
 
       const raw = await backend.synthesizeChunk({
         text: chunk.text,
@@ -663,6 +814,7 @@ export class VoxLoom {
         lang: norm.lang,
         speed,
         blend: resolved.blend,
+        style: chunk.style,
         instruct: request.instruct,
         emotion: request.emotion,
         exaggeration: request.exaggeration,
@@ -675,16 +827,22 @@ export class VoxLoom {
         detectedRate = true;
       }
 
-      const aligned =
+      let aligned =
         raw.sampleRate === outputRate
           ? raw.samples
           : resamplePcm(raw.samples, raw.sampleRate, outputRate);
+      if (chunk.style && (backend.id === "kokoro" || backend.id === "piper" || backend.id === "custom")) {
+        aligned = applyExpressiveStyle(aligned, outputRate, chunk.style);
+      }
       const stitched = stitchSegments(
         [{ pcm: aligned, pauseAfterMs: chunk.pauseAfterMs, kind: "speech" }],
         outputRate,
         masterCfg,
       );
       const mastered = masterAudio(stitched, outputRate, masterCfg);
+      const startSec = Number(elapsedSec.toFixed(3));
+      const chunkDur = mastered.samples.length / outputRate;
+      elapsedSec += chunkDur;
 
       yield {
         index: chunk.index,
@@ -694,14 +852,20 @@ export class VoxLoom {
         wav: encodeWav(mastered.samples, outputRate),
         sampleRate: outputRate,
         pauseAfterMs: chunk.pauseAfterMs,
+        startSec,
+        endSec: Number(elapsedSec.toFixed(3)),
       };
     }
   }
 
-  /** Synthesizes a multi-speaker dialogue script with distinct voices and turn pauses. */
+  /**
+   * Synthesizes a multi-speaker dialogue / podcast script with distinct voices,
+   * optional stereo speaker panning, optional background music sidechain ducking,
+   * and speaker-attributed SRT/VTT transcripts.
+   */
   public async dialogue(
     script: string,
-    options: ParseDialogueOptions & Omit<SynthesisRequest, "text" | "voice"> = {},
+    options: DialogueSynthesisOptions = {},
   ): Promise<SynthesisResult> {
     const t0 = performance.now();
     const turns = parseDialogueScript(script, options);
@@ -713,10 +877,18 @@ export class VoxLoom {
     const defaultPalette = lang === "tr"
       ? ["tr_fahrettin", "tr_dfki", "tr_fettah"]
       : ["af_heart", "am_michael", "bf_emma", "bm_george"];
+    const defaultPans = [-0.22, 0.22, -0.35, 0.35];
     const speakerVoices = new Map<string, string>();
+    const speakerPanMap = new Map<string, number>();
     let paletteIdx = 0;
 
-    const segments: StitchSegment[] = [];
+    const segments: Array<{
+      readonly pcm: Float32Array;
+      readonly pauseAfterMs: number;
+      readonly pan: number;
+      readonly speaker: string;
+      readonly text: string;
+    }> = [];
     const allChunks: SynthesisResult["chunks"][number][] = [];
     const normalizedLines: string[] = [];
     let outputRate = options.sampleRate ?? 24000;
@@ -724,11 +896,16 @@ export class VoxLoom {
     let usedBackend: BackendId = "custom";
 
     for (const turn of turns) {
-      let assigned = turn.voice ?? speakerVoices.get(turn.speaker.toLowerCase());
+      const spKey = turn.speaker.toLowerCase();
+      let assigned = turn.voice ?? speakerVoices.get(spKey);
       if (!assigned) {
         assigned = defaultPalette[paletteIdx % defaultPalette.length] ?? "af_heart";
+        speakerVoices.set(spKey, assigned);
+        speakerPanMap.set(
+          spKey,
+          options.speakerPans?.[turn.speaker] ?? options.speakerPans?.[spKey] ?? defaultPans[paletteIdx % defaultPans.length] ?? 0,
+        );
         paletteIdx++;
-        speakerVoices.set(turn.speaker.toLowerCase(), assigned);
       }
 
       const part = await this.speak({
@@ -750,7 +927,13 @@ export class VoxLoom {
           ? part.pcm
           : resamplePcm(part.pcm, part.sampleRate, outputRate);
 
-      segments.push({ pcm: aligned, pauseAfterMs: turn.pauseAfterMs, kind: "speech" });
+      segments.push({
+        pcm: aligned,
+        pauseAfterMs: turn.pauseAfterMs,
+        pan: turn.pan ?? speakerPanMap.get(spKey) ?? 0,
+        speaker: turn.speaker,
+        text: part.normalizedText,
+      });
       normalizedLines.push(`[${turn.speaker}]: ${part.normalizedText}`);
       for (const ch of part.chunks) {
         allChunks.push({ ...ch, index: allChunks.length });
@@ -764,14 +947,77 @@ export class VoxLoom {
           ? { ...this.defaultMastering, ...options.master }
           : { ...this.defaultMastering, enabled: true };
 
-    const stitched = stitchSegments(segments, outputRate, masterCfg);
-    const mastered = masterAudio(stitched, outputRate, masterCfg);
+    const timedSegments: TimedSpeechSegment[] = [];
+    let cursor = 0;
+    for (const seg of segments) {
+      timedSegments.push({
+        speaker: seg.speaker,
+        text: seg.text,
+        startSec: cursor / outputRate,
+        endSec: (cursor + seg.pcm.length) / outputRate,
+      });
+      cursor += seg.pcm.length + Math.round((seg.pauseAfterMs / 1000) * outputRate);
+    }
+    const timestamps = buildSubtitleCues(timedSegments);
+    const srt = formatSrt(timestamps);
+    const vtt = formatVtt(timestamps);
+
     const format = options.format ?? "wav";
-    const audio = format === "pcm" ? encodePcm16(mastered.samples) : encodeWav(mastered.samples, outputRate);
+    const bed =
+      options.backgroundBedPcm && options.backgroundBedPcm.length > 0
+        ? resamplePcm(options.backgroundBedPcm, options.backgroundBedSampleRate ?? outputRate, outputRate)
+        : undefined;
+
+    if (options.stereo && format === "wav") {
+      const mixedStereo = mixStereoDialogue(
+        segments.map((s) => ({ pcm: s.pcm, pan: s.pan, pauseAfterMs: s.pauseAfterMs })),
+        outputRate,
+        masterCfg,
+      );
+      let left = masterAudio(mixedStereo.left, outputRate, masterCfg).samples;
+      let right = masterAudio(mixedStereo.right, outputRate, masterCfg).samples;
+      if (bed) {
+        left = mixWithBackgroundDucking(left, bed, outputRate, { bedLevelDb: options.bedLevelDb ?? -15 });
+        right = mixWithBackgroundDucking(right, bed, outputRate, { bedLevelDb: options.bedLevelDb ?? -15 });
+      }
+      const monoDownmix = new Float32Array(left.length);
+      for (let i = 0; i < left.length; i++) {
+        monoDownmix[i] = ((left[i] ?? 0) + (right[i] ?? 0)) * 0.5;
+      }
+      const stereoMetrics = masterAudio(monoDownmix, outputRate, { enabled: false }).metrics;
+      return {
+        audio: encodeStereoWav(left, right, outputRate),
+        pcm: monoDownmix,
+        sampleRate: outputRate,
+        format,
+        voice: [...speakerVoices.values()].join(","),
+        lang,
+        backend: usedBackend,
+        normalizedText: normalizedLines.join("\n"),
+        chunks: allChunks,
+        metrics: stereoMetrics,
+        elapsedMs: Number((performance.now() - t0).toFixed(1)),
+        timestamps,
+        srt,
+        vtt,
+        channels: 2,
+      };
+    }
+
+    const stitched = stitchSegments(
+      segments.map((s) => ({ pcm: s.pcm, pauseAfterMs: s.pauseAfterMs, kind: "speech" as const })),
+      outputRate,
+      masterCfg,
+    );
+    const mastered = masterAudio(stitched, outputRate, masterCfg);
+    const finalSamples = bed
+      ? mixWithBackgroundDucking(mastered.samples, bed, outputRate, { bedLevelDb: options.bedLevelDb ?? -15 })
+      : mastered.samples;
+    const audio = format === "pcm" ? encodePcm16(finalSamples) : encodeWav(finalSamples, outputRate);
 
     return {
       audio,
-      pcm: mastered.samples,
+      pcm: finalSamples,
       sampleRate: outputRate,
       format,
       voice: [...speakerVoices.values()].join(","),
@@ -781,6 +1027,10 @@ export class VoxLoom {
       chunks: allChunks,
       metrics: mastered.metrics,
       elapsedMs: Number((performance.now() - t0).toFixed(1)),
+      timestamps,
+      srt,
+      vtt,
+      channels: 1,
     };
   }
 }

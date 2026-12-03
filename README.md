@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-111316.svg)](./LICENSE)
 [![Live Studio](https://img.shields.io/badge/Live_Studio-WebGPU_Demo-C93B14.svg)](https://musbabaff.github.io/voxloom/)
 
-**Studio-realistic multilingual open-weight TTS engine, spoken-text prosody normalizer, `-16 LUFS` broadcast mastering DSP, OpenAI-compatible `/v1/audio/speech` server, CLI, and MCP stdio server.**
+**Studio-realistic multilingual open-weight TTS engine, spoken-text prosody & lexicon normalizer, DSP v2 vocal mastering (de-esser + booth ambience + `-16 LUFS`), latent voice blending, stereo podcast & Markdown audiobook renderer, SRT/VTT subtitles, SSE streaming OpenAI-compatible server, CLI, MCP server, Chrome Reader extension, and Browser WebGPU/WASM Studio.**
 
-Built for developers who are tired of robotic browser `speechSynthesis` / `gTTS` voices and cloud per-character billing. Zero runtime npm dependencies, zero Python required, full TypeScript types, and first-class **Turkish + English + 35+ language** routing.
+Built for developers who are tired of robotic browser `speechSynthesis` / `gTTS` voices and cloud per-character billing. Zero runtime npm dependencies, zero Python required, full TypeScript types, SHA-256 content-addressed audio cache, and first-class **Turkish + English + 35+ language** routing.
 
 **[Try the live A/B Broadcast Audition Studio (WebGPU / WASM) →](https://musbabaff.github.io/voxloom/)**
 
@@ -30,21 +30,29 @@ Most "AI voice" failures happen *before* and *after* the neural model:
 ### 1. CLI
 
 ```bash
-# Inspect Turkish or English spoken-text normalization & prosody chunks (works offline, zero weights)
-npx voxloom normalize "Dr. Ayşe 15.03.2026 saat 14:30 için ₺1.250,50 ve %85 indirim tanımladı." --lang tr
+# Check GPU, Python, Piper, and local 2B TTS sidecars automatically
+npx voxloom doctor
+
+# Inspect Turkish/English normalization, expressive cues & built-in tech lexicon (K8s, TCMB, KDV...)
+npx voxloom normalize "[whisper] K8s ve TCMB raporu 14:30'da %85 hızlandı. [/whisper]" --lang tr --default-lexicon
 
 # List 71 open-weight neural voices
-npx voxloom voices
 npx voxloom voices --lang tr
 
-# Install optional local Kokoro-82M runtime (Apache-2.0, 54 voices across 8 languages)
-npm install voxloom kokoro-js
+# Synthesize -16 LUFS warm-mastered WAV + sample-accurate SRT/VTT subtitles
+npx voxloom speak "Release v2.4.1 shipped at 19:05." --voice af_heart --profile warm --out intro.wav --srt intro.srt
 
-# Synthesize -16 LUFS mastered WAV speech (supports voice blending!)
-npx voxloom speak "Release v2.4.1 shipped at 19:05." --voice af_heart:0.65+af_bella:0.35 --out intro.wav
+# Render a stereo two-speaker podcast with optional -18 dB background music ducking
+npx voxloom podcast episode.txt --voices Host=tr_fahrettin,Guest=tr_dfki --stereo --bed music.wav --out ep.wav --srt ep.srt
 
-# Start a drop-in OpenAI-compatible speech server on localhost:8880
-npx voxloom serve --port 8880
+# Split a Markdown book into -16 LUFS mastered chapters + SRT + manifest.json
+npx voxloom audiobook book.md --voice tr_fahrettin --out-dir ./audiobook
+
+# Start OpenAI-compatible /v1/audio/speech + SSE /v1/audio/stream server with persistent SHA-256 disk cache
+npx voxloom serve --port 8880 --cache-dir .voxloom-cache
+
+# Or run via Docker Compose
+docker compose up -d
 ```
 
 ### 2. Drop-In OpenAI SDK Replacement

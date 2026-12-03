@@ -1,0 +1,19 @@
+services:
+  voxloom:
+    build: .
+    container_name: voxloom-server
+    ports:
+      - "8880:8880"
+    environment:
+      # Uncomment whichever local ultra-human GPU sidecar you run:
+      # - VOXLOOM_CHATTERBOX_URL=http://host.docker.internal:8004
+      # - VOXLOOM_QWEN_URL=http://host.docker.internal:8005
+      # - VOXLOOM_AHENK_URL=http://host.docker.internal:8006
+      - VOXLOOM_PIPER_DIR=/models
+    volumes:
+      - voxloom_cache:/data/cache
+      - ./models:/models:ro
+    restart: unless-stopped
+
+volumes:
+  voxloom_cache:

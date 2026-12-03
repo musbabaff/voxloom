@@ -50,6 +50,59 @@ export function encodeWav(
 }
 
 /**
+ * Encodes stereo Float32 PCM channels (-1.0..+1.0) into an interleaved 2-channel
+ * RIFF/WAVE file (16-bit signed PCM by default, or 32-bit IEEE float).
+ */
+export function encodeStereoWav(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate: number,
+  bitsPerSample: 16 | 32 = 16,
+): Uint8Array {
+  const frames = Math.max(left.length, right.length);
+  const numChannels = 2;
+  const bytesPerSample = bitsPerSample / 8;
+  const blockAlign = numChannels * bytesPerSample;
+  const byteRate = sampleRate * blockAlign;
+  const dataSize = frames * blockAlign;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, bitsPerSample === 32 ? 3 : 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  if (bitsPerSample === 32) {
+    for (let i = 0; i < frames; i++) {
+      view.setFloat32(offset, left[i] ?? 0, true);
+      view.setFloat32(offset + 4, right[i] ?? 0, true);
+      offset += 8;
+    }
+  } else {
+    for (let i = 0; i < frames; i++) {
+      const l = Math.max(-1, Math.min(1, left[i] ?? 0));
+      const r = Math.max(-1, Math.min(1, right[i] ?? 0));
+      view.setInt16(offset, l < 0 ? Math.round(l * 0x8000) : Math.round(l * 0x7fff), true);
+      view.setInt16(offset + 2, r < 0 ? Math.round(r * 0x8000) : Math.round(r * 0x7fff), true);
+      offset += 4;
+    }
+  }
+
+  return new Uint8Array(buffer);
+}
+
+/**
  * Decodes a RIFF/WAVE file (16-bit PCM or 32-bit IEEE float, mono or multi-channel
  * downmixed to mono) into normalized Float32Array samples.
  */
