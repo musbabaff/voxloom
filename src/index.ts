@@ -11,6 +11,8 @@ export * from "./wav.js";
 export * from "./voices.js";
 export * from "./engine.js";
 export * from "./audiobook.js";
+export * from "./visemes.js";
+export * from "./hooks.js";
 export * from "./doctor.js";
 export * from "./server.js";
 export * from "./mcp.js";

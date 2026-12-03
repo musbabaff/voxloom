@@ -5,7 +5,8 @@ import { runDoctor } from "./doctor.js";
 import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
-import { listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
+import { generateVisemes } from "./visemes.js";
+import { ELEVENLABS_VOICE_ALIASES, listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
 
 export interface VoxLoomServerOptions {
   readonly engine?: VoxLoom;
@@ -183,7 +184,7 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.3.0",
+        version: "0.4.0",
         voices: VOICE_CATALOG.length,
         cache: engine.getCacheStats() ?? null,
       });
@@ -208,11 +209,16 @@ async function handleRequest(
       const browserWebGpu =
         webgpuParam === "true" ? true : webgpuParam === "false" ? false : undefined;
 
-      const voices = listVoices({ lang, backend, gender, browserWebGpu });
+      const voices = listVoices({ lang, backend, gender, browserWebGpu }).map((v) => ({
+        ...v,
+        voice_id: v.id,
+        labels: { language: v.lang, gender: v.gender, backend: v.backend },
+      }));
       sendJson(res, 200, {
         count: voices.length,
         voices,
         openaiAliases: OPENAI_VOICE_ALIASES,
+        elevenlabsAliases: ELEVENLABS_VOICE_ALIASES,
       });
       return;
     }
@@ -291,6 +297,80 @@ async function handleRequest(
       return;
     }
 
+    // ---- ElevenLabs Drop-In Compatible Endpoints (/v1/text-to-speech/:voice_id[/stream|/with-timestamps]) ----
+    const elevenMatch =
+      req.method === "POST"
+        ? path.match(/^\/v1\/text-to-speech\/([^/]+?)(?:\/(stream|with-timestamps))?$/)
+        : null;
+    if (elevenMatch) {
+      const voiceParam = decodeURIComponent(elevenMatch[1] ?? "auto");
+      const subRoute = elevenMatch[2];
+      const body = await readJsonBody(req, maxBodyBytes);
+      const text = typeof body["text"] === "string" ? body["text"] : "";
+      if (!text.trim()) {
+        sendJson(res, 400, { detail: { status: "invalid_request", message: "Field 'text' is required." } });
+        return;
+      }
+      const settings =
+        body["voice_settings"] && typeof body["voice_settings"] === "object"
+          ? (body["voice_settings"] as Record<string, unknown>)
+          : {};
+      const speed = typeof settings["speed"] === "number" ? settings["speed"] : undefined;
+      const exaggeration = typeof settings["style"] === "number" ? settings["style"] : undefined;
+      const lang = typeof body["language_code"] === "string" ? body["language_code"] : "auto";
+      const outFmt = (url.searchParams.get("output_format") ?? "").toLowerCase();
+      const format: AudioFormat = outFmt.startsWith("pcm_") ? "pcm" : "wav";
+
+      if (subRoute === "stream") {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
+        res.setHeader("Transfer-Encoding", "chunked");
+        res.setHeader("X-VoxLoom-Compat", "elevenlabs");
+        for await (const chunk of engine.stream({ text, voice: voiceParam, lang, speed, exaggeration })) {
+          res.write(Buffer.from(chunk.wav));
+        }
+        res.end();
+        return;
+      }
+
+      const result = await engine.speak({ text, voice: voiceParam, lang, speed, exaggeration, format });
+
+      if (subRoute === "with-timestamps") {
+        const visemes = generateVisemes(result.normalizedText, result.pcm, result.sampleRate, result.timestamps);
+        const chars = [...result.normalizedText];
+        const totalDur = Math.max(0.05, result.metrics.durationSec);
+        const step = totalDur / Math.max(1, chars.length);
+        sendJson(res, 200, {
+          audio_base64: Buffer.from(result.audio).toString("base64"),
+          alignment: {
+            characters: chars,
+            character_start_times_seconds: chars.map((_, idx) => Number((idx * step).toFixed(3))),
+            character_end_times_seconds: chars.map((_, idx) => Number(((idx + 1) * step).toFixed(3))),
+          },
+          voice: result.voice,
+          lang: result.lang,
+          sampleRate: result.sampleRate,
+          metrics: result.metrics,
+          timestamps: result.timestamps,
+          visemes,
+          srt: result.srt,
+          vtt: result.vtt,
+        });
+        return;
+      }
+
+      res.statusCode = 200;
+      res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
+      res.setHeader("Content-Length", result.audio.byteLength);
+      res.setHeader("X-VoxLoom-Compat", "elevenlabs");
+      res.setHeader("X-VoxLoom-Voice", result.voice);
+      res.setHeader("X-VoxLoom-Lang", result.lang);
+      res.setHeader("X-VoxLoom-Lufs", String(result.metrics.outputLufs));
+      res.setHeader("X-VoxLoom-Cache", result.cached ? "HIT" : "MISS");
+      res.end(Buffer.from(result.audio));
+      return;
+    }
+
     if (req.method === "POST" && path === "/v1/audio/speech") {
       const body = await readJsonBody(req, maxBodyBytes);
       const input = typeof body["input"] === "string" ? body["input"] : typeof body["text"] === "string" ? body["text"] : "";
@@ -326,6 +406,7 @@ async function handleRequest(
         : await engine.speak({ text: input, voice, lang, speed, format, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
 
       if (wantJson) {
+        const wantVisemes = body["visemes"] === true || url.searchParams.get("visemes") === "true";
         sendJson(res, 200, {
           voice: result.voice,
           lang: result.lang,
@@ -337,6 +418,7 @@ async function handleRequest(
           metrics: result.metrics,
           elapsedMs: result.elapsedMs,
           timestamps: result.timestamps,
+          ...(wantVisemes ? { visemes: generateVisemes(result.normalizedText, result.pcm, result.sampleRate, result.timestamps) } : {}),
           srt: result.srt,
           vtt: result.vtt,
           audioBase64: Buffer.from(result.audio).toString("base64"),

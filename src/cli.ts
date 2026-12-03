@@ -14,15 +14,17 @@ import {
   Qwen3TtsBackend,
   VoxLoom,
 } from "./engine.js";
+import { generateHookConfig, installAgentHook, type AgentHookTarget } from "./hooks.js";
 import { loadLexiconFile } from "./lexicon.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { startVoxLoomServer } from "./server.js";
 import type { BackendId, MasteringProfile, TtsBackend } from "./types.js";
+import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav } from "./wav.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -34,7 +36,8 @@ Usage:
   voxloom normalize <text> [options]    Inspect spoken-text normalization, lexicon & prosody chunks
   voxloom voices [options]              List 71 open-weight neural voices (Turkish, English, 35+ langs)
   voxloom doctor [--json]               Detect GPU, Python, Piper, and local Chatterbox/Qwen3/Ahenk servers
-  voxloom serve [options]               Start OpenAI-compatible /v1/audio/speech + SSE /v1/audio/stream server
+  voxloom hook install [options]        Install voice notification hook for Claude Code, Cursor, or shell
+  voxloom serve [options]               Start OpenAI + ElevenLabs drop-in speech & SSE stream HTTP server
   voxloom mcp [options]                 Start the MCP JSON-RPC stdio server for AI agents
 
 Options:
@@ -42,6 +45,8 @@ Options:
       --out-dir <dir>       Output directory for audiobook chapters (default: ./audiobook)
       --srt <file>          Write sample-accurate SubRip (.srt) subtitles alongside audio
       --vtt <file>          Write WebVTT (.vtt) subtitles alongside audio
+      --visemes <file>      Write Oculus/Unity/Godot lip-sync viseme timeline JSON
+      --target <name>       Hook target for 'voxloom hook install': claude | cursor | shell
   -v, --voice <id>          Voice ID, OpenAI alias, or blend (e.g. af_heart:0.65+af_bella:0.35)
   -l, --lang <code>         ISO 639-1 code (tr, en, es, fr, de, ja, zh, hi...) or auto
   -s, --speed <num>         Speaking speed 0.5-2.0 (default: 1.0)
@@ -209,6 +214,26 @@ export async function runCli(
   }
 
   try {
+    if (command === "hook") {
+      const sub = positional[1] ?? "install";
+      const target = (typeof flags["target"] === "string" ? flags["target"] : "claude") as AgentHookTarget;
+      if (sub === "install") {
+        const dir = typeof flags["out-dir"] === "string" ? resolve(flags["out-dir"]) : process.cwd();
+        const installed = await installAgentHook(dir, target, {
+          voice: typeof flags["voice"] === "string" ? flags["voice"] : undefined,
+          lang: typeof flags["lang"] === "string" ? flags["lang"] : undefined,
+        });
+        out(`Installed VoxLoom ${target} voice hook:\n`);
+        out(`  Notifier: ${installed.scriptPath}\n`);
+        out(`  Config:   ${installed.configPath}\n`);
+        out(`  Next:     ${installed.config.instructions}\n`);
+        return 0;
+      }
+      const cfg = generateHookConfig(target);
+      out(`${cfg.snippet}\n`);
+      return 0;
+    }
+
     if (command === "doctor") {
       const report = await runDoctor();
       if (flags["json"]) {
@@ -313,6 +338,10 @@ export async function runCli(
       if (typeof flags["vtt"] === "string") {
         await writeFile(resolve(flags["vtt"]), res.vtt, "utf8");
       }
+      if (typeof flags["visemes"] === "string") {
+        const vis = generateVisemes(res.normalizedText, res.pcm, res.sampleRate, res.timestamps);
+        await writeFile(resolve(flags["visemes"]), JSON.stringify(vis, null, 2), "utf8");
+      }
       out(
         `Wrote ${outPath} (${res.metrics.durationSec}s, ${res.sampleRate} Hz, ${res.metrics.outputLufs} LUFS, peak ${res.metrics.peakDb} dB, voice=${res.voice}, backend=${res.backend}, ${res.elapsedMs}ms)\n`,
       );
@@ -354,6 +383,10 @@ export async function runCli(
       }
       if (typeof flags["vtt"] === "string") {
         await writeFile(resolve(flags["vtt"]), res.vtt, "utf8");
+      }
+      if (typeof flags["visemes"] === "string") {
+        const vis = generateVisemes(res.normalizedText, res.pcm, res.sampleRate, res.timestamps);
+        await writeFile(resolve(flags["visemes"]), JSON.stringify(vis, null, 2), "utf8");
       }
       out(
         `Wrote ${outPath} (${res.channels ?? 1}ch, ${res.metrics.durationSec}s, ${res.metrics.outputLufs} LUFS, voices=${res.voice}, ${res.elapsedMs}ms)\n`,

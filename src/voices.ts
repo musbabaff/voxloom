@@ -280,6 +280,38 @@ const DEFAULT_VOICE_BY_LANG: Readonly<Record<string, string>> = {
   el: "el_rapunzelina",
 };
 
+/**
+ * Drop-in compatibility map for official ElevenLabs voice IDs and voice names,
+ * enabling zero-code-change migration from ElevenLabs SDKs to local VoxLoom.
+ */
+export const ELEVENLABS_VOICE_ALIASES: Readonly<Record<string, string>> = {
+  "21m00tcm4tlvdq8ikwam": "af_heart", // Rachel
+  rachel: "af_heart",
+  "exavitqu4vr4xnsdxmal": "af_bella", // Bella
+  bella: "af_bella",
+  "erxwobayin019pkysvjv": "am_michael", // Antoni
+  antoni: "am_michael",
+  "mf3mgyeycl7xywbv9v6o": "bf_emma", // Elli
+  elli: "bf_emma",
+  "txgeqnhwrfwftfgw9xjx": "bm_george", // Josh
+  josh: "bm_george",
+  "pninz6obpgdqgcfmajgb": "am_adam", // Adam
+  adam: "am_adam",
+  "vr6aewltigwg4xsoukag": "am_adam", // Arnold
+  arnold: "am_adam",
+  "aznzlk1xvdvuebnxmlld": "af_sky", // Domi
+  domi: "af_sky",
+  "yoz06amxzjj28mfd3poq": "am_michael", // Sam
+  sam: "am_michael",
+  "jbfqnchbsd6rmkjvdrz": "bm_george", // George
+  george: "bm_george",
+};
+
+function mapAlias(id: string): string {
+  const key = id.toLowerCase();
+  return OPENAI_VOICE_ALIASES[key] ?? ELEVENLABS_VOICE_ALIASES[key] ?? id;
+}
+
 const VOICE_MAP = new Map<string, VoiceSpec>(VOICE_CATALOG.map((v) => [v.id, v]));
 
 /**
@@ -296,7 +328,7 @@ export function parseVoiceBlend(spec: string): VoiceBlendComponent[] {
   const parsed = parts.map((part) => {
     const [rawId, rawWeight] = part.split(":");
     const id = (rawId ?? "").trim();
-    const mappedId = OPENAI_VOICE_ALIASES[id.toLowerCase()] ?? id;
+    const mappedId = mapAlias(id);
     const weight = rawWeight !== undefined ? Number.parseFloat(rawWeight) : 1;
     return {
       voiceId: mappedId,
@@ -313,7 +345,7 @@ export function parseVoiceBlend(spec: string): VoiceBlendComponent[] {
 }
 
 export function getVoice(voiceId: string): VoiceSpec | undefined {
-  const mapped = OPENAI_VOICE_ALIASES[voiceId.toLowerCase()] ?? voiceId;
+  const mapped = mapAlias(voiceId);
   return VOICE_MAP.get(mapped);
 }
 
@@ -338,7 +370,7 @@ export function resolveVoice(
     return { voiceId: voiceOrAlias, spec: VOICE_MAP.get(primary), blend };
   }
 
-  const mapped = OPENAI_VOICE_ALIASES[voiceOrAlias.toLowerCase()] ?? voiceOrAlias;
+  const mapped = mapAlias(voiceOrAlias);
   return { voiceId: mapped, spec: VOICE_MAP.get(mapped) };
 }
 
