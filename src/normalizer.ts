@@ -228,14 +228,21 @@ export function normalizeForSpeech(
   const transformations: string[] = [];
   let text = input.replace(/\r\n/g, "\n");
 
-  // Protect explicit inline cues [pause 400ms] / [breath] using PUA sentinels
-  // so Markdown stripping (__, **, *) and number expansion never alter them.
+  // Protect explicit inline cues [pause 400ms] / [breath] and SSML <break/> tags
+  // using PUA sentinels so Markdown/HTML stripping and number expansion never alter them.
   const cues: string[] = [];
-  text = text.replace(/\[(pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath)\]/gi, (m) => {
-    const token = `\uE000VOXLOOM_CUE_${cues.length}\uE001`;
-    cues.push(m.toLowerCase());
-    return token;
-  });
+  text = text.replace(
+    /\[(?:pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath)\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)\s*(ms|s)["'])?[^>]*\/?>/gi,
+    (m, num?: string, unit?: string) => {
+      const token = `\uE000VOXLOOM_CUE_${cues.length}\uE001`;
+      if (m.startsWith("<")) {
+        cues.push(num && unit ? `[pause ${num}${unit.toLowerCase()}]` : "[pause]");
+      } else {
+        cues.push(m.toLowerCase());
+      }
+      return token;
+    },
+  );
 
   if (stripMarkdown) {
     const before = text;

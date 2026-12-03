@@ -40,6 +40,15 @@ describe("chunker & streaming chunker", () => {
     assert.equal(chunks[3]?.text, "Yeni paragraf burada başlar.");
   });
 
+  it("converts SSML <break/> tags into pause chunks in ms and s", () => {
+    const chunks = chunkSpeechText('Hello.<break time="350ms"/> Wait.<break time="0.5s"/> Done.');
+    assert.equal(chunks.length, 5);
+    assert.equal(chunks[1]?.kind, "pause");
+    assert.equal(chunks[1]?.pauseAfterMs, 350);
+    assert.equal(chunks[3]?.kind, "pause");
+    assert.equal(chunks[3]?.pauseAfterMs, 500);
+  });
+
   it("streams incremental LLM tokens into ready sentence chunks", () => {
     const sc = createStreamingChunker();
     const emitted = [

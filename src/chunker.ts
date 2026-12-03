@@ -17,7 +17,8 @@ const ABBREVIATIONS = new Set([
   "vb", "bkz", "ör", "örn", "mah", "cad", "sok", "apt", "tel", "sn",
 ]);
 
-const INLINE_CUE_RE = /(\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]|\[breath\])/gi;
+const INLINE_CUE_RE =
+  /(\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]|\[breath\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)(ms|s)["'])?[^>]*\/?>)/gi;
 
 function isAbbreviationAt(text: string, dotIndex: number): boolean {
   let start = dotIndex - 1;
@@ -169,8 +170,10 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
       if (raw === "[breath]") {
         segments.push({ kind: "breath", value: "[breath]", pauseMs: 260 });
       } else {
-        const num = match[2] ? Number.parseFloat(match[2]) : 450;
-        const unit = (match[3] ?? "ms").toLowerCase();
+        const numStr = match[2] ?? match[4];
+        const unitStr = match[3] ?? match[5];
+        const num = numStr ? Number.parseFloat(numStr) : 450;
+        const unit = (unitStr ?? "ms").toLowerCase();
         const ms = unit === "s" ? Math.round(num * 1000) : Math.round(num);
         segments.push({ kind: "pause", value: raw, pauseMs: Math.min(5000, Math.max(40, ms)) });
       }

@@ -91,4 +91,15 @@ describe("normalizeForSpeech", () => {
     assert.match(res.normalized, /\[breath\]/);
     assert.match(res.normalized, /\[pause 500ms\]/);
   });
+
+  it("converts SSML <break/> tags into pause cues before HTML stripping", () => {
+    const res = normalizeForSpeech(
+      'First sentence.<break time="350ms"/> Second <b>bold</b><break time="0.5s"/> third.',
+      { lang: "en" },
+    );
+    assert.match(res.normalized, /\[pause 350ms\]/);
+    assert.match(res.normalized, /\[pause 0\.5s\]/);
+    assert.ok(!res.normalized.includes("<b>"));
+    assert.ok(!res.normalized.includes("<break"));
+  });
 });
