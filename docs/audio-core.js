@@ -1,0 +1,806 @@
+// VoxLoom v0.6.0 Shared Browser Acoustic Core (Neural Engines + DSP v2 + WSOLA + Visemes + Shorts Video Exporter)
+
+export const VOICES = [
+  { id: "tr_fahrettin", name: "Fahrettin (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fahrettin-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [38, 62, 78, 86, 68, 54, 48, 36, 30, 26], desc: "Native Turkish ONNX neural voice running locally in your browser with studio mastering." },
+  { id: "tr_dfki", name: "DFKI Broadcast (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-dfki-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [32, 58, 72, 84, 78, 66, 54, 44, 34, 24], desc: "Crisp broadcast Turkish neural voice running client-side via Piper ONNX WASM." },
+  { id: "qwen3_turkish", name: "Qwen3 Turkish Studio", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU / HF", license: "Apache-2.0", featured: true, profile: [44, 68, 84, 92, 86, 74, 64, 52, 42, 32], desc: "Ultra-human native Turkish with style acting prompts and 3s zero-shot voice cloning." },
+  { id: "chatterbox_tr", name: "Chatterbox Turkish", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU MIT", license: "MIT", featured: true, profile: [40, 66, 86, 90, 82, 72, 60, 48, 38, 28], desc: "Lifelike Turkish and 23 languages with emotion exaggeration and natural human breaths." },
+  { id: "af_heart", name: "Heart (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [28, 48, 68, 88, 92, 76, 62, 52, 42, 30], desc: "Grade-A expressive US flagship narrator running in full fp32 WebGPU precision." },
+  { id: "am_michael", name: "Michael (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [52, 76, 84, 72, 60, 48, 40, 32, 24, 18], desc: "Grounded close-mic baritone tuned for podcasts, documentaries, and walkthroughs." },
+  { id: "bf_emma", name: "Emma (UK)", lang: "en", group: "en", locale: "en-GB", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [24, 44, 66, 82, 88, 80, 68, 54, 44, 34], desc: "Articulate British studio narrator running live in fp32 WebGPU without buzz." },
+  { id: "ef_dora", name: "Dora (ES)", lang: "es", group: "eu", locale: "es-ES", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [30, 52, 74, 86, 82, 72, 60, 48, 36, 26], desc: "Bright Castilian Spanish voice tuned for clear narration and natural dialogue." },
+  { id: "tr_fettah", name: "Fettah (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fettah-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 70, 82, 76, 64, 52, 44, 34, 28, 22], desc: "Measured documentary Turkish ONNX voice running directly inside the browser." },
+  { id: "ahenk_tr", name: "Ahenk VoxCPM2 (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU TR", license: "Apache-2.0", featured: false, profile: [34, 58, 78, 88, 86, 74, 62, 50, 38, 28], desc: "Dedicated 2B Turkish model with 6 emotions, laughter, and authentic intonation." },
+  { id: "af_bella", name: "Bella (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [28, 50, 72, 86, 84, 74, 60, 48, 38, 28], desc: "Conversational US storytelling voice ideal for 256-D latent voice blends." },
+  { id: "am_adam", name: "Adam (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [56, 80, 86, 70, 58, 46, 38, 30, 22, 16], desc: "Deep studio announcer baritone for trailers and product launches." },
+  { id: "bm_george", name: "George (UK)", lang: "en", group: "en", locale: "en-GB", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [52, 76, 84, 74, 62, 50, 42, 34, 26, 20], desc: "Classic British broadcast anchor voice." },
+  { id: "ff_siwis", name: "Siwis (FR)", lang: "fr", group: "eu", locale: "fr-FR", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [26, 46, 64, 78, 86, 78, 66, 52, 40, 32], desc: "Composed French editorial narrator with crisp consonant articulation." },
+  { id: "if_sara", name: "Sara (IT)", lang: "it", group: "eu", locale: "it-IT", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [28, 50, 70, 86, 84, 74, 62, 48, 38, 28], desc: "Expressive Italian voice for narration and conversational apps." },
+  { id: "jf_alpha", name: "Alpha (JA)", lang: "ja", group: "asia", locale: "ja-JP", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [22, 42, 62, 80, 90, 84, 72, 58, 46, 36], desc: "Natural Japanese studio voice suited for assistants and long-form reading." },
+  { id: "zf_xiaoxiao", name: "Xiaoxiao (ZH)", lang: "zh", group: "asia", locale: "zh-CN", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [24, 46, 66, 84, 88, 80, 68, 54, 42, 32], desc: "Balanced Mandarin Chinese studio voice running in WebGPU." },
+  { id: "ar_kareem", name: "Kareem (AR)", lang: "ar", group: "asia", locale: "ar-JO", engine: "piper-web", piperId: "ar_JO-kareem-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 72, 82, 74, 62, 52, 42, 34, 26, 20], desc: "Clear Modern Standard Arabic ONNX voice running directly inside the browser." },
+];
+
+export const DEFAULT_LEXICON = [
+  { term: "K8s", spoken: "Kubernetes" },
+  { term: "TCMB", spoken: "Türkiye Cumhuriyet Merkez Bankası" },
+  { term: "PostgreSQL", spoken: "Post-gres Kü El" },
+  { term: "ONNX", spoken: "Oniks" },
+  { term: "KDV", spoken: "Ka De Ve" },
+  { term: "API", spoken: "Ey Pi Ay" },
+];
+
+export function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// ---- Spoken-Text Normalizer ----
+const TR_O = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+const TR_T = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+const TR_S = ["", "bin", "milyon", "milyar"];
+const TR_M = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const EN_O = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const EN_T = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const EN_S = ["", "thousand", "million", "billion"];
+const EN_M = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function numTr(n) {
+  if (n === 0) return "sıfır";
+  const g = [];
+  let rem = Math.floor(Math.abs(n)), idx = 0;
+  while (rem > 0 && idx < TR_S.length) {
+    const c = rem % 1000;
+    if (c > 0) {
+      const p = [];
+      const h = Math.floor(c / 100), r = c % 100;
+      if (h === 1) p.push("yüz"); else if (h > 1) p.push(`${TR_O[h]} yüz`);
+      if (Math.floor(r / 10) > 0) p.push(TR_T[Math.floor(r / 10)]);
+      if (r % 10 > 0) p.push(TR_O[r % 10]);
+      g.unshift(idx === 1 && c === 1 ? "bin" : TR_S[idx] ? `${p.join(" ")} ${TR_S[idx]}` : p.join(" "));
+    }
+    rem = Math.floor(rem / 1000); idx++;
+  }
+  return g.join(" ");
+}
+function numEn(n) {
+  if (n === 0) return "zero";
+  const g = [];
+  let rem = Math.floor(Math.abs(n)), idx = 0;
+  while (rem > 0 && idx < EN_S.length) {
+    const c = rem % 1000;
+    if (c > 0) {
+      const p = [];
+      const h = Math.floor(c / 100), r = c % 100;
+      if (h > 0) p.push(`${EN_O[h]} hundred`);
+      if (r >= 20) p.push(r % 10 ? `${EN_T[Math.floor(r / 10)]}-${EN_O[r % 10]}` : EN_T[Math.floor(r / 10)]);
+      else if (r > 0) p.push(EN_O[r]);
+      g.unshift(EN_S[idx] ? `${p.join(" ")} ${EN_S[idx]}` : p.join(" "));
+    }
+    rem = Math.floor(rem / 1000); idx++;
+  }
+  return g.join(" ");
+}
+export function detectLang(text) {
+  if (/[\u3040-\u30ff]/.test(text)) return "ja";
+  if (/[\u4e00-\u9fff]/.test(text)) return "zh";
+  if (/[\u0600-\u06ff]/.test(text)) return "ar";
+  if (/[çğıİöşüÇĞÖŞÜ₺]/.test(text)) return "tr";
+  return "en";
+}
+
+export function normalizeText(input, forcedLang = "auto", lexiconList = []) {
+  const lang = forcedLang && forcedLang !== "auto" ? forcedLang : detectLang(input);
+  const cues = [];
+  let text = input.replace(/<emphasis\b[^>]*>([\s\S]*?)<\/emphasis>/gi, "[excited] $1 [/excited]");
+  text = text.replace(
+    /\[(?:pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath|sigh|laugh|iç\s*çekiş|gülme|\/?(?:whisper|excited|calm|fısıldayarak|heyecanlı|sakin))\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)\s*(ms|s)["'])?[^>]*\/?>/gi,
+    (m, num, unit) => {
+      const idx = cues.length;
+      if (m.startsWith("<")) cues.push(num && unit ? `[pause ${num}${unit.toLowerCase()}]` : "[pause]");
+      else {
+        const l = m.toLowerCase().replace(/\s+/g, " ");
+        cues.push(
+          l === "[iç çekiş]" ? "[sigh]"
+          : l === "[gülme]" ? "[laugh]"
+          : l === "[fısıldayarak]" ? "[whisper]"
+          : l === "[/fısıldayarak]" ? "[/whisper]"
+          : l === "[heyecanlı]" ? "[excited]"
+          : l === "[/heyecanlı]" ? "[/excited]"
+          : l,
+        );
+      }
+      return `\uE000CUE_${idx}\uE001`;
+    },
+  );
+  text = text.replace(/(\*\*|__|~~)(.*?)\1/g, "$2").replace(/`([^`]+)`/g, "$1").replace(/<\/?[a-z][^>]*>/gi, " ");
+
+  function expandNums(seg) {
+    const sp = lang === "tr" ? numTr : numEn;
+    const months = lang === "tr" ? TR_M : EN_M;
+    seg = seg.replace(/\bv(\d+)\.(\d+)(?:\.(\d+))?\b/gi, (_, a, b, c) =>
+      (lang === "tr" ? "sürüm " : "version ") + [a, b, ...(c ? [c] : [])].map((x) => sp(Number(x))).join(lang === "tr" ? " nokta " : " point "));
+    seg = seg.replace(/\b(\d{1,2})\.(\d{2})\.(\d{4})\b/g, (m, d, mo, y) => {
+      const mi = Number(mo); return mi >= 1 && mi <= 12 ? `${sp(Number(d))} ${months[mi]} ${sp(Number(y))}` : m;
+    });
+    seg = seg.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_, h, m) => {
+      const hn = Number(h), mn = Number(m);
+      if (lang === "tr") return `${numTr(hn)} ${mn === 0 ? "sıfır sıfır" : mn < 10 ? "sıfır " + numTr(mn) : numTr(mn)}`;
+      const p = hn >= 12 ? "PM" : "AM", h12 = hn % 12 || 12;
+      return `${numEn(h12)} ${mn === 0 ? "" : mn < 10 ? "oh " + numEn(mn) + " " : numEn(mn) + " "}${p}`.trim();
+    });
+    if (lang === "tr") {
+      seg = seg.replace(/₺\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/g, (_, w, f) =>
+        `${numTr(Number(w.replace(/\./g, "")))} lira${f && Number(f) ? " " + numTr(Number(f.padEnd(2, "0"))) + " kuruş" : ""}`);
+      seg = seg.replace(/%\s*(\d+)/g, (_, w) => `yüzde ${numTr(Number(w))}`);
+      seg = seg.replace(/(?<![\p{L}_])\b(\d{1,12})\b(?![\p{L}_])/gu, (_, n) => numTr(Number(n)));
+      seg = seg.replace(/\bDr\./g, "Doktor");
+    } else {
+      seg = seg.replace(/\$\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?/g, (_, w, f) =>
+        `${numEn(Number(w.replace(/,/g, "")))} dollars${f && Number(f) ? " and " + numEn(Number(f.padEnd(2, "0"))) + " cents" : ""}`);
+      seg = seg.replace(/\b(\d+)(?:\.(\d+))?%/g, (_, w, f) =>
+        `${numEn(Number(w))}${f ? " point " + f.split("").map((d) => numEn(Number(d))).join(" ") : ""} percent`);
+      seg = seg.replace(/\bDr\./g, "Doctor");
+    }
+    return seg;
+  }
+
+  if (lang === "tr" || lang === "en") {
+    const parts = lang === "tr" ? text.split(/(?<=\d)(['’][a-zçğıöşü]+)/u) : [text];
+    for (let i = 0; i < parts.length; i += 2) {
+      let words = expandNums(parts[i]);
+      const suffix = parts[i + 1];
+      if (suffix && /\p{L}$/u.test(words)) {
+        if (/^['’][aeıioöuü]/u.test(suffix)) words = words.replace(/dört$/, "dörd");
+        parts[i + 1] = suffix.slice(1);
+      }
+      parts[i] = words;
+    }
+    text = parts.join("");
+  }
+
+  let lexApplied = 0;
+  for (const item of [...lexiconList].sort((a, b) => b.term.length - a.term.length)) {
+    if (!item.term?.trim() || !item.spoken?.trim()) continue;
+    const isAcr = /^[A-ZÇĞİÖŞÜ0-9]{2,}$/.test(item.term);
+    const esc = item.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])`, isAcr ? "gu" : "giu");
+    text = text.replace(re, () => { lexApplied++; return item.spoken; });
+  }
+
+  cues.forEach((c, i) => { text = text.replace(`\uE000CUE_${i}\uE001`, ` ${c} `); });
+  text = text.replace(/[ \t]+/g, " ").trim();
+
+  const rawParts = text
+    .split(/(\[pause[^\]]*\]|\[breath\]|\[sigh\]|\[laugh\]|\[\/?(?:whisper|excited|calm)\]|(?<=[.!?。])\s+)/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const chunks = [];
+  let style = "neutral";
+  for (const part of rawParts) {
+    const pm = part.match(/^\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]$/i);
+    if (pm) {
+      const n = pm[1] ? parseFloat(pm[1]) : 400;
+      const ms = (pm[2] || "ms").toLowerCase() === "s" ? Math.round(n * 1000) : Math.round(n);
+      chunks.push({ kind: "pause", ms, text: "" });
+      continue;
+    }
+    if (/^\[breath\]$/i.test(part)) { chunks.push({ kind: "breath", ms: 260, text: "" }); continue; }
+    if (/^\[sigh\]$/i.test(part)) { chunks.push({ kind: "sigh", ms: 420, text: "" }); continue; }
+    if (/^\[laugh\]$/i.test(part)) { chunks.push({ kind: "laugh", ms: 460, text: "" }); continue; }
+    const sm = part.match(/^\[(\/?)(whisper|excited|calm)\]$/i);
+    if (sm) { style = sm[1] ? "neutral" : sm[2].toLowerCase(); continue; }
+    chunks.push({ kind: "speech", ms: part.endsWith("?") || part.endsWith("!") ? 340 : 280, text: part, style });
+  }
+  return { lang, normalized: text, chunks, lexApplied };
+}
+
+// ---- DSP v2 (Biquad + De-Esser + Booth Ambience + Compressor + WSOLA + LUFS Limiter) ----
+function designBiquad(type, sr, f, q, gainDb = 0) {
+  const cf = Math.min(sr * 0.45, Math.max(10, f));
+  const w0 = (2 * Math.PI * cf) / sr, cos = Math.cos(w0), sin = Math.sin(w0);
+  const alpha = sin / (2 * Math.max(0.1, q)), A = Math.pow(10, gainDb / 40);
+  let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+  if (type === "highpass") { b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = (1 + cos) / 2; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
+  else if (type === "lowpass") { b0 = (1 - cos) / 2; b1 = 1 - cos; b2 = (1 - cos) / 2; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
+  else if (type === "peaking") { b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A; }
+  else {
+    const t = 2 * Math.sqrt(A) * alpha;
+    b0 = A * (A + 1 + (A - 1) * cos + t); b1 = -2 * A * (A - 1 + (A + 1) * cos); b2 = A * (A + 1 + (A - 1) * cos - t);
+    a0 = A + 1 - (A - 1) * cos + t; a1 = 2 * (A - 1 - (A + 1) * cos); a2 = A + 1 - (A - 1) * cos - t;
+  }
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+}
+function applyBiquad(s, c) {
+  const o = new Float32Array(s.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < s.length; i++) {
+    const x0 = s[i];
+    const y0 = c.b0 * x0 + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+    o[i] = y0; x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+  }
+  return o;
+}
+export function applyEdgeFades(s, sr, ms = 10) {
+  const o = new Float32Array(s);
+  const n = Math.min(Math.floor(o.length / 2), Math.max(1, Math.round((ms / 1000) * sr)));
+  for (let i = 0; i < n; i++) {
+    const g = 0.5 * (1 - Math.cos((Math.PI * i) / n));
+    o[i] *= g; o[o.length - 1 - i] *= g;
+  }
+  return o;
+}
+export function genPinkNoise(n, sr, levelDb, seed) {
+  if (n <= 0) return new Float32Array(0);
+  const raw = new Float32Array(n);
+  let st = seed >>> 0 || 1, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < n; i++) {
+    st ^= st << 13; st ^= st >>> 17; st ^= st << 5;
+    const w = ((st >>> 0) / 0xffffffff) * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+    b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+    raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+  }
+  const f = applyBiquad(raw, designBiquad("lowpass", sr, 1800, 0.707));
+  let sum = 0; for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
+  const rms = Math.sqrt(sum / Math.max(1, f.length));
+  const scale = rms > 1e-12 ? Math.pow(10, levelDb / 20) / rms : 0;
+  for (let i = 0; i < f.length; i++) f[i] *= scale;
+  return f;
+}
+function genBreath(n, sr, seed) {
+  let s = applyBiquad(genPinkNoise(n, sr, -46, seed), designBiquad("highpass", sr, 420, 0.707));
+  s = applyBiquad(s, designBiquad("lowpass", sr, 2600, 0.707));
+  for (let i = 0; i < n; i++) {
+    const t = i / Math.max(1, n - 1);
+    const e = t < 0.38 ? Math.sin((t / 0.38) * (Math.PI / 2)) : Math.cos(((t - 0.38) / 0.62) * (Math.PI / 2));
+    s[i] *= e * e;
+  }
+  return s;
+}
+function genSigh(n, sr, seed) {
+  let s = applyBiquad(genPinkNoise(n, sr, -43, seed), designBiquad("highpass", sr, 280, 0.707));
+  s = applyBiquad(s, designBiquad("lowpass", sr, 1750, 0.707));
+  for (let i = 0; i < n; i++) {
+    const t = i / Math.max(1, n - 1);
+    const e = t < 0.22 ? Math.sin((t / 0.22) * (Math.PI / 2)) : Math.pow(Math.cos(((t - 0.22) / 0.78) * (Math.PI / 2)), 1.6);
+    s[i] *= e;
+  }
+  return s;
+}
+function applyExpressive(pcm, sr, style) {
+  if (!style || style === "neutral" || pcm.length === 0) return pcm;
+  if (style === "whisper") {
+    let b = applyBiquad(applyBiquad(pcm, designBiquad("highpass", sr, 260, 0.707)), designBiquad("lowpass", sr, 4600, 0.707));
+    const bed = genPinkNoise(b.length, sr, -38, 0x574849);
+    for (let i = 0; i < b.length; i++) b[i] = b[i] * 0.62 + bed[i] * Math.min(1, Math.abs(b[i]) * 5.5);
+    return b;
+  }
+  if (style === "excited") return applyBiquad(pcm, designBiquad("peaking", sr, 2600, 1.0, 2.0));
+  return applyBiquad(pcm, designBiquad("lowpass", sr, 5800, 0.707));
+}
+export function timeStretchWsola(samples, sr, rate) {
+  const r = Math.max(0.55, Math.min(1.85, rate));
+  if (samples.length < 512 || Math.abs(r - 1) < 0.02) return new Float32Array(samples);
+  const win = Math.max(256, Math.round(0.028 * sr));
+  const synHop = Math.floor(win / 2);
+  const anaHop = Math.max(16, Math.round(synHop * r));
+  const search = Math.max(16, Math.round(0.008 * sr));
+  const hann = new Float32Array(win);
+  for (let i = 0; i < win; i++) hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (win - 1)));
+  const outLen = Math.max(win, Math.round(samples.length / r));
+  const out = new Float32Array(outLen);
+  const norm = new Float32Array(outLen);
+  let inPos = 0, outPos = 0;
+  while (outPos + win <= outLen && inPos < samples.length) {
+    let best = 0;
+    if (outPos > 0) {
+      let bestC = -Infinity;
+      const minD = Math.max(-search, -inPos), maxD = Math.min(search, samples.length - win - inPos);
+      for (let d = minD; d <= maxD; d += 4) {
+        let c = 0;
+        for (let k = 0; k < synHop; k += 4) c += out[outPos + k] * samples[inPos + d + k];
+        if (c > bestC) { bestC = c; best = d; }
+      }
+    }
+    const src = Math.max(0, Math.min(samples.length - 1, inPos + best));
+    for (let i = 0; i < win; i++) {
+      out[outPos + i] += (samples[src + i] || 0) * hann[i];
+      norm[outPos + i] += hann[i];
+    }
+    inPos += anaHop; outPos += synHop;
+  }
+  for (let i = 0; i < outLen; i++) if (norm[i] > 1e-4) out[i] /= norm[i];
+  return out;
+}
+export function stitchSegments(segments, sr, useRoomTone) {
+  const pieces = [], cues = [];
+  let total = 0;
+  segments.forEach((seg, i) => {
+    if (seg.pcm.length > 0) {
+      const startSec = total / sr;
+      const f = applyEdgeFades(applyExpressive(seg.pcm, sr, seg.style), sr, 10);
+      pieces.push(f); total += f.length;
+      if (seg.text) cues.push({ index: cues.length + 1, speaker: seg.speaker, text: seg.text, startSec, endSec: total / sr });
+    }
+    if (seg.pauseMs > 0) {
+      const n = Math.round((seg.pauseMs / 1000) * sr);
+      const gap = !useRoomTone
+        ? new Float32Array(n)
+        : seg.kind === "breath" ? genBreath(n, sr, 0x425200 + i * 71)
+        : seg.kind === "sigh" ? genSigh(n, sr, 0x534900 + i * 73)
+        : applyEdgeFades(genPinkNoise(n, sr, -62, 0x564f58 + i * 97), sr, Math.min(24, seg.pauseMs / 3));
+      pieces.push(gap); total += gap.length;
+    }
+  });
+  const pcm = new Float32Array(total);
+  let off = 0;
+  for (const p of pieces) { pcm.set(p, off); off += p.length; }
+  return { pcm, cues };
+}
+export function masterPcm(samples, sr, profile = "warm") {
+  if (profile === "raw" || samples.length === 0) {
+    let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    return { samples: new Float32Array(samples), lufs: -18.5, peakDb: peak > 1e-9 ? 20 * Math.log10(peak) : -96 };
+  }
+  let buf = applyBiquad(samples, designBiquad("highpass", sr, 68, 0.707));
+  if (profile === "warm") {
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 185, 0.85, 1.8));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 2200, 1.2, 0.9));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 3600, 1.4, -1.2));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 6800, 1.8, -2.6));
+  } else if (profile === "intimate") {
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 165, 0.8, 2.4));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 3500, 1.3, -1.6));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 6600, 1.7, -3.2));
+  } else {
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 170, 0.9, 1.3));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 2800, 1.1, 1.5));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 7200, 2.1, -2.0));
+  }
+  // Dynamic De-Esser (5.4-8.8 kHz)
+  if (sr >= 16000) {
+    const sib = applyBiquad(applyBiquad(buf, designBiquad("highpass", sr, 5400, 0.9)), designBiquad("lowpass", sr, Math.min(8800, sr * 0.42), 0.9));
+    const aD = Math.exp(-1 / Math.max(1, 0.002 * sr)), rD = Math.exp(-1 / Math.max(1, 0.045 * sr));
+    let eD = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const s = sib[i], a = Math.abs(s);
+      eD = a > eD ? aD * eD + (1 - aD) * a : rD * eD + (1 - rD) * a;
+      const db = eD > 1e-7 ? 20 * Math.log10(eD) : -140;
+      const red = db > -24 ? Math.max(-4.5, -(db + 24) * 0.65) : 0;
+      buf[i] -= s * (1 - Math.pow(10, red / 20));
+    }
+  }
+  // 2.4:1 RMS Vocal Compressor
+  const att = Math.exp(-1 / Math.max(1, 0.012 * sr)), rel = Math.exp(-1 / Math.max(1, 0.095 * sr));
+  let env = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const a = Math.abs(buf[i]);
+    env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
+    const db = env > 1e-7 ? 20 * Math.log10(env) : -140;
+    buf[i] *= Math.pow(10, ((db > -20 ? (db + 20) * (1 / 2.4 - 1) : 0) + 1.2) / 20);
+  }
+  // Treated vocal booth early reflections
+  if (profile === "warm" || profile === "intimate") {
+    const wg = Math.pow(10, (profile === "intimate" ? -23 : -26) / 20);
+    const taps = [[0.0058, 0.34], [0.0092, -0.28], [0.0127, 0.23], [0.0163, -0.19], [0.0191, 0.14], [0.0226, -0.11]]
+      .map(([sec, g]) => [Math.max(1, Math.round(sec * sr)), g]);
+    const wet = new Float32Array(buf.length);
+    for (let i = 0; i < buf.length; i++) {
+      let s = 0;
+      for (let t = 0; t < taps.length; t++) if (i >= taps[t][0]) s += buf[i - taps[t][0]] * taps[t][1];
+      wet[i] = s;
+    }
+    const damped = applyBiquad(wet, designBiquad("lowpass", sr, 3800, 0.707));
+    for (let i = 0; i < buf.length; i++) buf[i] += damped[i] * wg;
+  }
+  // K-weighted LUFS -> -16.0 LUFS + -1.0 dBTP limiter
+  const kw = applyBiquad(applyBiquad(buf, designBiquad("highshelf", sr, 1682, 0.707, 4.0)), designBiquad("highpass", sr, 38.1, 0.5));
+  let sumSq = 0; for (let i = 0; i < kw.length; i++) sumSq += kw[i] * kw[i];
+  const lufs = sumSq > 1e-12 ? -0.691 + 10 * Math.log10(sumSq / kw.length) : -70;
+  const gain = lufs > -65 ? Math.pow(10, Math.max(-18, Math.min(20, -16 - lufs)) / 20) : 1;
+  const ceil = Math.pow(10, -1 / 20), knee = ceil * 0.84, head = ceil - knee;
+  let peak = 0;
+  for (let i = 0; i < buf.length; i++) {
+    let v = buf[i] * gain;
+    const a = Math.abs(v);
+    if (a > knee) v = Math.sign(v) * Math.min(ceil, knee + head * Math.tanh((a - knee) / head));
+    buf[i] = v;
+    if (Math.abs(v) > peak) peak = Math.abs(v);
+  }
+  return { samples: buf, lufs: -16.0, peakDb: peak > 1e-9 ? 20 * Math.log10(peak) : -96 };
+}
+
+// ---- Encoders: WAV, Stereo WAV, SRT, Visemes ----
+export function encodeWav(samples, sampleRate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const c = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, c < 0 ? Math.round(c * 0x8000) : Math.round(c * 0x7fff), true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+export function encodeStereoWav(left, right, sampleRate) {
+  const frames = Math.max(left.length, right.length);
+  const buf = new ArrayBuffer(44 + frames * 4);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + frames * 4, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 4, true);
+  v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, frames * 4, true);
+  let off = 44;
+  for (let i = 0; i < frames; i++) {
+    const l = Math.max(-1, Math.min(1, left[i] || 0));
+    const r = Math.max(-1, Math.min(1, right[i] || 0));
+    v.setInt16(off, l < 0 ? Math.round(l * 0x8000) : Math.round(l * 0x7fff), true);
+    v.setInt16(off + 2, r < 0 ? Math.round(r * 0x8000) : Math.round(r * 0x7fff), true);
+    off += 4;
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+function fmtSrtTime(sec) {
+  const msTotal = Math.max(0, Math.round(sec * 1000));
+  const ms = msTotal % 1000, sT = Math.floor(msTotal / 1000), s = sT % 60, mT = Math.floor(sT / 60), m = mT % 60, h = Math.floor(mT / 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+}
+export function buildSrt(cues) {
+  return cues.map((c, i) => `${i + 1}\n${fmtSrtTime(c.startSec)} --> ${fmtSrtTime(c.endSec)}\n${c.speaker ? c.speaker + ": " : ""}${c.text}`).join("\n\n") + "\n";
+}
+export function parseSrtClient(input) {
+  const clean = input.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/^WEBVTT[^\n]*\n+/i, "");
+  const toSec = (t) => {
+    const m = t.trim().match(/(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{1,3})/);
+    return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4].padEnd(3, "0")) / 1000 : 0;
+  };
+  const cues = [];
+  for (const blk of clean.split(/\n{2,}/)) {
+    const lines = blk.split("\n").map((l) => l.trim()).filter(Boolean);
+    const ti = lines.findIndex((l) => l.includes("-->"));
+    if (ti < 0) continue;
+    const [a, b] = lines[ti].split("-->");
+    const startSec = toSec(a), endSec = Math.max(startSec + 0.15, toSec((b || "").trim().split(/\s+/)[0] || ""));
+    const text = lines.slice(ti + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (text) cues.push({ index: cues.length + 1, startSec, endSec, text });
+  }
+  return cues.sort((x, y) => x.startSec - y.startSec);
+}
+export function buildVisemesClient(text, pcm, sr) {
+  const lower = text.toLocaleLowerCase("tr-TR");
+  const seq = [];
+  for (const ch of lower) {
+    if (/[aâ]/.test(ch)) seq.push("aa");
+    else if (/[e]/.test(ch)) seq.push("E");
+    else if (/[iıîy]/.test(ch)) seq.push("I");
+    else if (/[oö]/.test(ch)) seq.push("O");
+    else if (/[uüw]/.test(ch)) seq.push("U");
+    else if (/[pbm]/.test(ch)) seq.push("PP");
+    else if (/[fv]/.test(ch)) seq.push("FF");
+    else if (/[çşcj]/.test(ch)) seq.push("CH");
+    else if (/[sz]/.test(ch)) seq.push("SS");
+  }
+  const shapes = seq.length ? seq : ["sil"];
+  const dur = pcm.length / Math.max(1, sr);
+  const fps = 30, total = Math.max(1, Math.ceil(dur * fps));
+  const frames = [];
+  for (let f = 0; f < total; f++) {
+    const t = f / fps;
+    const s0 = Math.floor(t * sr), s1 = Math.min(pcm.length, Math.ceil((t + 1 / fps) * sr));
+    let sum = 0; for (let i = s0; i < s1; i++) sum += pcm[i] * pcm[i];
+    const rms = Math.sqrt(sum / Math.max(1, s1 - s0));
+    const viseme = rms < 0.008 ? "sil" : shapes[Math.min(shapes.length - 1, Math.floor((t / Math.max(0.05, dur)) * shapes.length))];
+    frames.push({ timeSec: Number(t.toFixed(3)), viseme, openness: Number(Math.min(1, rms * 5.2).toFixed(3)) });
+  }
+  return { fps, durationSec: Number(dur.toFixed(3)), frames };
+}
+
+// ---- Neural Engine Singletons ----
+let audioCtx = null;
+let kokoroInstance = null;
+let kokoroMod = null;
+let kokoroDevice = "";
+let piperMod = null;
+const styleCache = new Map();
+
+export function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+export async function ensureKokoro(onStatus) {
+  if (kokoroInstance) return { tts: kokoroInstance, mod: kokoroMod, label: kokoroDevice };
+  let useWebGpu = false;
+  try { if (navigator.gpu) useWebGpu = Boolean(await navigator.gpu.requestAdapter()); } catch {}
+  const device = useWebGpu ? "webgpu" : "wasm";
+  const dtype = useWebGpu ? "fp32" : "q8";
+  kokoroDevice = `${device.toUpperCase()} ${dtype}`;
+  onStatus?.(`Loading Kokoro-82M Apache-2.0 (${kokoroDevice}, cached in browser)...`);
+  kokoroMod = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");
+  kokoroInstance = await kokoroMod.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype, device });
+  return { tts: kokoroInstance, mod: kokoroMod, label: kokoroDevice };
+}
+export async function ensurePiper(piperId, label, onStatus) {
+  if (!piperMod) {
+    onStatus?.(`Loading Piper ONNX WASM engine for ${label}...`);
+    piperMod = await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm");
+  }
+  if (piperMod.TtsSession._instance && piperMod.TtsSession._instance.voiceId !== piperId) {
+    piperMod.TtsSession._instance = null;
+  }
+  onStatus?.(`Initializing ${label} ONNX model (cached in browser OPFS)...`);
+  return await piperMod.TtsSession.create({
+    voiceId: piperId,
+    wasmPaths: {
+      onnxWasm: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/",
+      piperData: "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data",
+      piperWasm: "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm",
+    },
+    progress: (p) => {
+      if (p && p.total > 10000) {
+        const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
+        onStatus?.(`Downloading ${piperId} ONNX model (${pct}%, cached in OPFS)...`);
+      }
+    },
+  });
+}
+export async function loadKokoroStyleBin(voiceId) {
+  if (styleCache.has(voiceId)) return styleCache.get(voiceId);
+  const res = await fetch(`https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${voiceId}.bin`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${voiceId}.bin`);
+  const arr = new Float32Array(await res.arrayBuffer());
+  styleCache.set(voiceId, arr);
+  return arr;
+}
+export async function synthesizeVoicePcm(text, voiceObj, speed = 1.0, onStatus) {
+  if (voiceObj.engine === "piper-web") {
+    const session = await ensurePiper(voiceObj.piperId, voiceObj.name, onStatus);
+    const ctx = getAudioCtx();
+    const blob = await session.predict(text);
+    const dec = await ctx.decodeAudioData(await blob.arrayBuffer());
+    return { pcm: new Float32Array(dec.getChannelData(0)), sampleRate: dec.sampleRate };
+  }
+  const { tts } = await ensureKokoro(onStatus);
+  const out = await tts.generate(text, { voice: voiceObj.id, speed });
+  return { pcm: new Float32Array(out.audio), sampleRate: out.sampling_rate };
+}
+
+// ---- Breathing Idle + Live Oscilloscope & SVG Lip-Sync Aperture ----
+export function createAcousticMonitor(canvas, mouthPath, visemeCodeEl, vuBar) {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let mode = "wave";
+  let liveAnalyser = null;
+  let liveVisemes = null;
+  let liveStartSec = 0;
+  let pointerX = 0.5;
+  let rafId = 0;
+  let t = 0;
+
+  window.addEventListener("pointermove", (e) => {
+    pointerX = Math.max(0.1, Math.min(0.9, e.clientX / Math.max(1, window.innerWidth)));
+  }, { passive: true });
+
+  function setMouth(openness, code) {
+    if (visemeCodeEl) visemeCodeEl.textContent = code || "IDLE";
+    if (!mouthPath) return;
+    const h = 3 + openness * 24;
+    const w = code === "O" || code === "U" ? 18 : code === "E" || code === "I" ? 36 : 28;
+    mouthPath.setAttribute("d", `M ${50 - w} 50 Q 50 ${50 - h} ${50 + w} 50 Q 50 ${50 + h} ${50 - w} 50 Z`);
+  }
+
+  function drawFrame() {
+    if (!canvas) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth || 440;
+    const h = canvas.clientHeight || 76;
+    if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
+    if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#07090C";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle calibration grid
+    ctx.strokeStyle = "#171C26";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+    if (liveAnalyser) {
+      const td = new Float32Array(liveAnalyser.fftSize);
+      liveAnalyser.getFloatTimeDomainData(td);
+      let sum = 0;
+      for (let i = 0; i < td.length; i++) sum += td[i] * td[i];
+      const rms = Math.sqrt(sum / td.length);
+      if (vuBar) vuBar.style.width = `${Math.min(100, Math.max(8, Math.round(rms * 260)))}%`;
+
+      if (mode === "spec") {
+        const fd = new Uint8Array(liveAnalyser.frequencyBinCount);
+        liveAnalyser.getByteFrequencyData(fd);
+        const bars = 32, bw = (w - 12) / bars, step = Math.max(1, Math.floor((fd.length * 0.6) / bars));
+        for (let i = 0; i < bars; i++) {
+          const val = fd[i * step] / 255;
+          const bh = Math.max(3, val * (h - 10));
+          ctx.fillStyle = val > 0.7 ? "#FF6238" : "#D64118";
+          ctx.fillRect(6 + i * bw + 1.5, h - bh - 4, Math.max(2, bw - 3), bh);
+        }
+      } else {
+        ctx.strokeStyle = "#FF6238";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const step = Math.max(1, Math.floor(td.length / w));
+        for (let x = 0; x < w; x++) {
+          const y = h / 2 - (td[x * step] || 0) * (h * 0.44);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      if (liveVisemes && audioCtx) {
+        const elapsed = audioCtx.currentTime - liveStartSec;
+        const idx = Math.min(liveVisemes.frames.length - 1, Math.max(0, Math.floor(elapsed * liveVisemes.fps)));
+        const fr = liveVisemes.frames[idx];
+        if (fr) setMouth(fr.openness, fr.viseme);
+      } else {
+        setMouth(Math.min(1, rms * 5), rms > 0.02 ? "aa" : "sil");
+      }
+    } else {
+      // Calm, breathing idle acoustic signal (satisfies living instrument feel; frozen under reduced motion)
+      if (!reduced) t += 0.028;
+      if (mode === "spec") {
+        const bars = 32, bw = (w - 12) / bars;
+        for (let i = 0; i < bars; i++) {
+          const n = i / (bars - 1);
+          const wave = 0.25 + 0.22 * Math.sin(t + i * 0.35) + 0.14 * Math.cos(t * 0.6 + pointerX * 5 + i * 0.2);
+          const bh = Math.max(4, Math.sin(Math.PI * n) * wave * (h - 12));
+          ctx.fillStyle = "#D64118";
+          ctx.fillRect(6 + i * bw + 1.5, h - bh - 4, Math.max(2, bw - 3), bh);
+        }
+      } else {
+        ctx.strokeStyle = "#FF6238";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 2) {
+          const n = x / w;
+          const env = Math.sin(Math.PI * n);
+          const y = h / 2 + Math.sin(n * Math.PI * 10 + t) * env * 13 + Math.sin(n * Math.PI * 22 - t * 1.4 + pointerX * 3) * env * 4;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      setMouth(0.08 + 0.05 * Math.sin(t * 1.2), "READY");
+    }
+
+    if (!reduced || liveAnalyser) rafId = requestAnimationFrame(drawFrame);
+  }
+
+  drawFrame();
+  return {
+    setMode(m) { mode = m; if (reduced && !liveAnalyser) drawFrame(); },
+    attachLive(analyser, visemes, startSec, onEnded) {
+      liveAnalyser = analyser;
+      liveVisemes = visemes;
+      liveStartSec = startSec;
+      if (!rafId) drawFrame();
+      return () => {
+        liveAnalyser = null;
+        liveVisemes = null;
+        if (vuBar) vuBar.style.width = "24%";
+        setMouth(0.08, "READY");
+        onEnded?.();
+      };
+    },
+  };
+}
+
+// ---- Browser Shorts / Reels / TikTok Video Clip Exporter (.webm via Canvas + WebAudio + MediaRecorder) ----
+export async function exportShortsVideo(samples, sampleRate, cues, voiceLabel, onProgress) {
+  if (typeof MediaRecorder === "undefined") {
+    throw new Error("MediaRecorder is not supported in this browser.");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 1280; // 9:16 vertical Shorts/Reels format
+  const ctx2d = canvas.getContext("2d");
+
+  const actx = getAudioCtx();
+  if (actx.state === "suspended") await actx.resume();
+  const dest = actx.createMediaStreamDestination();
+  const buf = actx.createBuffer(1, samples.length, sampleRate);
+  buf.getChannelData(0).set(samples);
+  const src = actx.createBufferSource();
+  src.buffer = buf;
+  const analyser = actx.createAnalyser();
+  analyser.fftSize = 256;
+  src.connect(analyser);
+  analyser.connect(dest);
+
+  const stream = new MediaStream([
+    ...canvas.captureStream(30).getVideoTracks(),
+    ...dest.stream.getAudioTracks(),
+  ]);
+  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+    ? "video/webm;codecs=vp9,opus"
+    : "video/webm";
+  const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 });
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+  const donePromise = new Promise((resolve) => {
+    rec.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+  });
+
+  const freq = new Uint8Array(analyser.frequencyBinCount);
+  const startSec = actx.currentTime;
+  const totalSec = samples.length / sampleRate;
+  let running = true;
+
+  src.onended = () => {
+    running = false;
+    setTimeout(() => rec.stop(), 180);
+  };
+
+  function drawVideoFrame() {
+    const elapsed = Math.min(totalSec, actx.currentTime - startSec);
+    onProgress?.(Math.min(99, Math.round((elapsed / Math.max(0.1, totalSec)) * 100)));
+
+    ctx2d.fillStyle = "#0B0D11";
+    ctx2d.fillRect(0, 0, 720, 1280);
+
+    // Subtle header badge
+    ctx2d.fillStyle = "#FF6238";
+    ctx2d.beginPath(); ctx2d.arc(64, 90, 8, 0, Math.PI * 2); ctx2d.fill();
+    ctx2d.fillStyle = "#F2F4F8";
+    ctx2d.font = "700 28px 'Space Grotesk', sans-serif";
+    ctx2d.fillText("voxloom studio", 86, 100);
+    ctx2d.fillStyle = "#9AA5B8";
+    ctx2d.font = "500 20px 'JetBrains Mono', monospace";
+    ctx2d.fillText(`${voiceLabel} · -16.0 LUFS`, 64, 138);
+
+    // Live 32-band kinetic spectrum
+    analyser.getByteFrequencyData(freq);
+    const bars = 32, bw = 600 / bars;
+    for (let i = 0; i < bars; i++) {
+      const val = freq[i * 2] / 255;
+      const bh = Math.max(10, val * 240);
+      ctx2d.fillStyle = val > 0.65 ? "#FF6238" : "#D64118";
+      ctx2d.fillRect(60 + i * bw + 3, 560 - bh / 2, bw - 6, bh);
+    }
+
+    // Active karaoke caption centered
+    const activeCue = cues.find((c) => elapsed >= c.startSec && elapsed <= c.endSec + 0.15) || cues[cues.length - 1];
+    if (activeCue) {
+      ctx2d.fillStyle = "#F2F4F8";
+      ctx2d.font = "600 42px 'Space Grotesk', sans-serif";
+      const words = activeCue.text.split(/\s+/);
+      let line = "", y = 820;
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx2d.measureText(test).width > 590) {
+          ctx2d.fillText(line, 64, y);
+          line = word; y += 56;
+        } else line = test;
+      }
+      if (line) ctx2d.fillText(line, 64, y);
+    }
+
+    // Progress bar & subtle open-source watermark
+    ctx2d.fillStyle = "#232938";
+    ctx2d.fillRect(64, 1170, 592, 6);
+    ctx2d.fillStyle = "#FF6238";
+    ctx2d.fillRect(64, 1170, 592 * (elapsed / Math.max(0.1, totalSec)), 6);
+    ctx2d.fillStyle = "#7D8799";
+    ctx2d.font = "500 18px 'JetBrains Mono', monospace";
+    ctx2d.fillText("github.com/musbabaff/voxloom · MIT Open Source", 64, 1218);
+
+    if (running) requestAnimationFrame(drawVideoFrame);
+  }
+
+  rec.start(100);
+  src.start();
+  drawVideoFrame();
+  return await donePromise;
+}

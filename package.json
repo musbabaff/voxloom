@@ -1,7 +1,7 @@
 {
   "name": "voxloom",
-  "version": "0.5.0",
-  "description": "Studio-realistic multilingual open-source TTS engine, human prosody normalizer, -16 LUFS vocal mastering DSP, OpenAI-compatible /v1/audio/speech API server, CLI, MCP server, and Browser WebGPU studio.",
+  "version": "0.6.0",
+  "description": "Replace ElevenLabs & OpenAI TTS with 1 line of code: open-weight multilingual TTS engine, -16 LUFS vocal mastering DSP, WSOLA SRT video dubbing, NotebookLM-style stereo podify, lip-sync visemes, coding-agent voice hooks, MCP server, and 6-language Browser WebGPU studio.",
   "license": "MIT",
   "author": "Mustafa Babayev <musbabaff@users.noreply.github.com>",
   "homepage": "https://musbabaff.github.io/voxloom/",

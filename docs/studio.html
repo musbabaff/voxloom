@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoxLoom Voice Studio: Neural TTS, Latent Blending &amp; Shorts</title>
+  <meta name="description" content="Browser acoustic workstation for Turkish and English neural TTS, 256-D voice blending, 5s mic cloning, live voice agent, visemes, and Shorts export." />
+  <link rel="canonical" href="https://musbabaff.github.io/voxloom/studio.html" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VoxLoom Voice Studio" />
+  <meta property="og:description" content="Browser DAW for open-weight multilingual TTS: FFT spectrum, viseme lip-sync, Dry vs Mastered DSP, latent blending, mic cloning, and Shorts video." />
+  <meta property="og:image" content="https://musbabaff.github.io/voxloom/og.png" />
+  <meta property="og:url" content="https://musbabaff.github.io/voxloom/studio.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/space-grotesk-600-latin.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/dm-sans-400-latin.woff2" crossorigin />
+  <link rel="stylesheet" href="./fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="scale-strip" aria-hidden="true"></div>
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>voxloom</span>
+        <span class="brand-ver">v0.6.0</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
+        <a class="nav-link nav-link--hide-sm" href="./studio.html" aria-current="page" data-i18n="nav_studio">Voice Studio</a>
+        <a class="nav-link nav-link--hide-sm" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+        <a class="nav-link nav-link--hide-sm" href="./voices.html" data-i18n="nav_voices">Voices</a>
+        <a class="nav-link nav-link--hide-sm" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true"><span class="theme-dot" aria-hidden="true"></span><span data-theme-label>Dark</span><span class="sr-only"> theme</span></button>
+        <label class="sr-only" for="ui-lang">Interface language</label>
+        <select class="lang-select" id="ui-lang" data-lang-select aria-label="Interface language"><option value="en" selected>EN</option></select>
+        <a class="nav-link nav-link--accent" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+    <nav class="mobile-subnav" aria-label="Page navigation">
+      <div class="wrap mobile-subnav-inner">
+        <a href="./">Overview</a>
+        <a href="./studio.html" aria-current="page">Studio</a>
+        <a href="./dubbing.html">Dubbing</a>
+        <a href="./voices.html">Voices</a>
+        <a href="./api.html">API</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero hero--compact">
+      <div class="wrap">
+        <div class="spec-tag">ACOUSTIC WORKSTATION · CLIENT-SIDE ONNX / WEBGPU + LOCAL GPU BRIDGE</div>
+        <h1 style="margin-top:14px" data-i18n="studio_h1">Acoustic Voice Studio</h1>
+        <p class="hero-lead" style="margin-top:10px" data-i18n="studio_lead">
+          Synthesize speech with live FFT metering, real-time lip-sync visemes, instant Dry vs Mastered switching, 256-D latent blending, 5s mic cloning, and browser Shorts video export.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:34px">
+      <div class="wrap">
+        <div class="console-card">
+          <div class="daw-tabs" role="tablist" aria-label="Voice Studio tools">
+            <button type="button" class="chip" role="tab" id="tab-synth" data-daw="synth" aria-selected="true" data-i18n="tab_synth">Synthesizer &amp; Shorts</button>
+            <button type="button" class="chip" role="tab" id="tab-latent" data-daw="latent" aria-selected="false" data-i18n="tab_latent">Latent Voice Designer</button>
+            <button type="button" class="chip" role="tab" id="tab-clone" data-daw="clone" aria-selected="false" data-i18n="tab_clone">5s Mic Clone &amp; GPU</button>
+            <button type="button" class="chip" role="tab" id="tab-agent" data-daw="agent" aria-selected="false" data-i18n="tab_agent">Live Voice Agent</button>
+            <button type="button" class="chip" role="tab" id="tab-lexicon" data-daw="lexicon" aria-selected="false" data-i18n="tab_lexicon">Pronunciation Lexicon</button>
+          </div>
+
+          <!-- TAB 1: SYNTHESIZER + KARAOKE + VISEMES + SHORTS EXPORTER -->
+          <div class="daw-panel" role="tabpanel" id="panel-synth" aria-labelledby="tab-synth">
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="chip-row" id="preset-bar" aria-label="Language presets">
+                  <button type="button" class="chip" data-preset="tr" aria-pressed="true">TR · Türkçe</button>
+                  <button type="button" class="chip" data-preset="en-us" aria-pressed="false">EN · US</button>
+                  <button type="button" class="chip" data-preset="en-gb" aria-pressed="false">EN · UK</button>
+                  <button type="button" class="chip" data-preset="es" aria-pressed="false">ES</button>
+                  <button type="button" class="chip" data-preset="fr" aria-pressed="false">FR</button>
+                  <button type="button" class="chip" data-preset="ja" aria-pressed="false">JA</button>
+                  <button type="button" class="chip" data-preset="expressive" aria-pressed="false">Expressive</button>
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <label for="script-input">SCRIPT INPUT</label>
+                    <span class="mono" id="readout-lang">TR</span>
+                  </div>
+                  <textarea class="script-input" id="script-input" rows="4">Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı. [breath] [pause 350ms] VoxLoom metni doğal Türkçeye çevirir ve yerel sinir ağıyla sıcak stüdyo tonunda seslendirir.</textarea>
+                  <div class="chip-row" id="cue-bar" style="margin-top:6px" aria-label="Insert expressive cues">
+                    <button type="button" class="cue-chip" data-cue=" [breath] ">+ [breath]</button>
+                    <button type="button" class="cue-chip" data-cue=" [pause 350ms] ">+ [pause 350ms]</button>
+                    <button type="button" class="cue-chip" data-cue=" [sigh] ">+ [sigh]</button>
+                    <button type="button" class="cue-chip" data-cue=" [whisper] ... [/whisper] ">+ [whisper]</button>
+                    <button type="button" class="cue-chip" data-cue=" [excited] ... [/excited] ">+ [excited]</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <span>SPOKEN NORMALIZER &amp; LIVE KARAOKE</span>
+                    <span class="mono" id="lex-badge">DETERMINISTIC</span>
+                  </div>
+                  <div class="norm-box">
+                    <div id="norm-output"></div>
+                    <div class="cadence-strip" id="cadence-strip"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <div class="monitor-split">
+                  <div class="monitor">
+                    <div class="monitor-top">
+                      <div style="display:inline-flex;align-items:center;gap:8px">
+                        <span class="led" id="desk-led" data-active="false" aria-hidden="true"></span>
+                        <div class="scope-toggle" role="group" aria-label="Scope mode">
+                          <button type="button" class="scope-btn" id="btn-scope-wave" aria-pressed="true">WAVE</button>
+                          <button type="button" class="scope-btn" id="btn-scope-spec" aria-pressed="false">SPEC</button>
+                        </div>
+                      </div>
+                      <span><strong id="readout-lufs">-16.0 LUFS</strong> · <strong id="readout-peak">-1.0 dBTP</strong> · <strong id="readout-rate">22.1 kHz</strong></span>
+                    </div>
+                    <canvas class="scope-canvas" id="scope" width="440" height="76" aria-label="Live waveform and spectrum oscilloscope"></canvas>
+                    <div class="vu-track" aria-hidden="true"><div class="vu-bar" id="vu-bar"></div></div>
+                  </div>
+
+                  <div class="viseme-bay">
+                    <span class="viseme-label">VISEME RIG</span>
+                    <svg viewBox="0 0 100 100" width="68" height="68" aria-hidden="true">
+                      <circle cx="50" cy="50" r="44" fill="#121620" stroke="#2D364A" stroke-width="2" />
+                      <path id="studio-mouth" d="M 22 50 Q 50 44 78 50 Q 50 56 22 50 Z" fill="#FF6238" fill-opacity="0.88" />
+                    </svg>
+                    <span class="viseme-code" id="studio-viseme">READY</span>
+                  </div>
+                </div>
+
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="voice-select">NEURAL VOICE</label>
+                    <select class="studio-select" id="voice-select"><option value="tr_fahrettin" selected>tr_fahrettin (tr-TR, Browser WASM)</option></select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="profile-select">DSP PROFILE (INSTANT A/B)</label>
+                    <select class="studio-select" id="profile-select">
+                      <option value="warm" selected>Warm Studio (EQ+De-Ess+Booth)</option>
+                      <option value="intimate">Intimate Podcast</option>
+                      <option value="broadcast">Broadcast Crisp</option>
+                      <option value="raw">Raw Unmastered</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-label" style="margin-bottom:0">
+                  <label for="speed-range">SPEAKING RATE</label>
+                  <span class="mono" id="speed-val">1.00x</span>
+                </div>
+                <input id="speed-range" type="range" min="0.7" max="1.4" step="0.05" value="1.0" style="width:100%;accent-color:var(--accent-bright)" />
+
+                <div class="row-2">
+                  <button type="button" class="btn btn--sm" id="btn-play-a">Play A: Raw Browser TTS</button>
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-play-b">Play B: VoxLoom Neural</button>
+                </div>
+
+                <div class="chip-row">
+                  <button type="button" class="btn btn--sm" id="btn-download" disabled>Save WAV</button>
+                  <button type="button" class="btn btn--sm" id="btn-download-srt" disabled>Save .SRT</button>
+                  <button type="button" class="btn btn--sm" id="btn-download-visemes" disabled>Visemes JSON</button>
+                  <button type="button" class="btn btn--sm" id="btn-export-shorts" disabled>Export Shorts (.webm)</button>
+                </div>
+
+                <div class="status-bar"><span id="desk-status">Synthesize Channel B to unlock WAV, SRT, Visemes JSON, instant Dry/Mastered switching, and vertical 9:16 Shorts video export.</span></div>
+                <div class="status-bar">
+                  <code id="cli-preview"></code>
+                  <button type="button" class="btn btn--sm" id="btn-copy-cli">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: 256-D LATENT VOICE DESIGNER -->
+          <div class="daw-panel" role="tabpanel" id="panel-latent" aria-labelledby="tab-latent" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>256-FLOAT LATENT STYLE BLENDER (KOKORO-82M)</span>
+                  <span class="mono" id="blend-formula-badge">af_heart:0.65+af_bella:0.35</span>
+                </div>
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="blend-voice-a">VOICE A</label>
+                    <select class="studio-select" id="blend-voice-a">
+                      <option value="af_heart" selected>af_heart (US Flagship)</option>
+                      <option value="af_bella">af_bella (US Conversational)</option>
+                      <option value="am_michael">am_michael (US Baritone)</option>
+                      <option value="am_adam">am_adam (US Deep)</option>
+                      <option value="bf_emma">bf_emma (UK Studio)</option>
+                      <option value="bm_george">bm_george (UK Anchor)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="blend-voice-b">VOICE B</label>
+                    <select class="studio-select" id="blend-voice-b">
+                      <option value="af_bella" selected>af_bella (US Conversational)</option>
+                      <option value="af_heart">af_heart (US Flagship)</option>
+                      <option value="am_michael">am_michael (US Baritone)</option>
+                      <option value="am_adam">am_adam (US Deep)</option>
+                      <option value="bf_emma">bf_emma (UK Studio)</option>
+                      <option value="bm_george">bm_george (UK Anchor)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-label" style="margin-bottom:0">
+                  <span id="blend-pct-a">af_heart 65%</span>
+                  <span id="blend-pct-b">af_bella 35%</span>
+                </div>
+                <input id="blend-ratio" type="range" min="0" max="100" step="5" value="65" style="width:100%;accent-color:var(--accent-bright)" aria-label="Latent blend ratio" />
+                <div class="blend-meter" id="blend-meter" aria-hidden="true"></div>
+              </div>
+
+              <div class="sub-card">
+                <label class="field-label" for="blend-text">AUDITION LINE</label>
+                <textarea class="script-input" id="blend-text" rows="3">True latent blending merges two speaker embeddings before neural decoding, producing one natural voice with zero chorus phasing.</textarea>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-play-blend">Audition Latent Blend</button>
+                  <button type="button" class="btn btn--sm" id="btn-copy-blend">Copy CLI Formula</button>
+                </div>
+                <div class="status-bar"><span id="blend-status">Fetches real 510x256 float32 voice tensors from HuggingFace and decodes in a single Kokoro pass.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: 5S MIC CLONING & LOCAL / HUGGING FACE SPACE GPU BRIDGE -->
+          <div class="daw-panel" role="tabpanel" id="panel-clone" aria-labelledby="tab-clone" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>3 TO 5 SECOND REFERENCE VOICE CAPTURE</span>
+                  <span class="mono" id="clone-timer">READY · 5.0s</span>
+                </div>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-mic-record">Record 5s from Mic</button>
+                  <label class="btn btn--sm" for="clone-file-input" style="cursor:pointer">Upload Reference WAV</label>
+                  <input id="clone-file-input" type="file" accept="audio/*" style="display:none" />
+                </div>
+                <div class="vu-track" style="height:8px"><div class="vu-bar" id="mic-meter-fill" style="width:0%"></div></div>
+                <audio id="clone-preview" controls style="width:100%" aria-label="Reference voice preview"></audio>
+                <div class="status-bar"><span id="clone-status">Record 5s of clean speech or drop a WAV file, then synthesize through your local GPU (:8880) or deployed Hugging Face Space.</span></div>
+              </div>
+
+              <div class="sub-card">
+                <div class="field-label">
+                  <label for="gpu-endpoint-url">GPU BRIDGE URL (LOCAL :8880 OR HUGGING FACE SPACE)</label>
+                  <button type="button" class="cue-chip" id="btn-check-local">Ping Endpoint</button>
+                </div>
+                <input class="studio-input" id="gpu-endpoint-url" value="http://127.0.0.1:8880" />
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="clone-engine-voice">2B MODEL</label>
+                    <select class="studio-select" id="clone-engine-voice">
+                      <option value="qwen3_turkish" selected>qwen3_turkish (3s Clone)</option>
+                      <option value="chatterbox_tr">chatterbox_tr (MIT 5s Clone)</option>
+                      <option value="ahenk_tr">ahenk_tr (Ahenk 2B Turkish)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="clone-instruct">STYLE / EMOTION</label>
+                    <input class="studio-input" id="clone-instruct" value="Warm Turkish podcast host" />
+                  </div>
+                </div>
+                <textarea class="script-input" id="clone-script" rows="2">Merhaba! Bu ses kendi 5 saniyelik kaydımla yerel ekran kartımda veya Hugging Face Space üzerinde üretildi.</textarea>
+                <button type="button" class="btn btn--primary btn--sm" id="btn-clone-speak">Clone &amp; Speak</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: LIVE VOICE ASSISTANT -->
+          <div class="daw-panel" role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>LIVE VOICE AGENT (MIC -&gt; LLM / LOCAL REPLY -&gt; VOXLOOM NEURAL)</span>
+                  <span class="mono" id="agent-state">IDLE</span>
+                </div>
+                <div class="chat-log" id="agent-log" aria-live="polite">
+                  <div class="chat-msg chat-msg--bot">Merhaba! Mikrofona basıp Türkçe veya İngilizce konuşabilir, ya da aşağıdan mesaj yazıp sesli yanıt alabilirsin.</div>
+                </div>
+                <div class="row-2">
+                  <input class="studio-input" id="agent-text-in" placeholder="Type a message or press Speak..." aria-label="Voice assistant message" />
+                  <div class="chip-row">
+                    <button type="button" class="btn btn--primary btn--sm" id="btn-agent-mic">Talk (Mic)</button>
+                    <button type="button" class="btn btn--sm" id="btn-agent-send">Send &amp; Speak</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <label class="field-label" for="agent-voice-sel">ASSISTANT VOICE</label>
+                <select class="studio-select" id="agent-voice-sel">
+                  <option value="tr_fahrettin" selected>tr_fahrettin (Turkish ONNX WASM)</option>
+                  <option value="tr_dfki">tr_dfki (Turkish Broadcast WASM)</option>
+                  <option value="af_heart">af_heart (English WebGPU fp32)</option>
+                  <option value="am_michael">am_michael (English Baritone)</option>
+                </select>
+                <label class="field-label" for="agent-llm-url">OPTIONAL LOCAL OLLAMA / OPENAI CHAT URL</label>
+                <input class="studio-input" id="agent-llm-url" placeholder="http://127.0.0.1:11434/v1 (leave blank for instant built-in responder)" />
+                <div class="status-bar"><span id="agent-status">Uses Web SpeechRecognition for mic transcription and speaks every reply live with VoxLoom's mastered neural voice.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: PRONUNCIATION LEXICON -->
+          <div class="daw-panel" role="tabpanel" id="panel-lexicon" aria-labelledby="tab-lexicon" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>CUSTOM PRONUNCIATION DICTIONARY</span>
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+                    <input type="checkbox" id="lex-enabled" checked />
+                    <span>ACTIVE</span>
+                  </label>
+                </div>
+                <div class="lex-list" id="lex-list"></div>
+                <div class="row-3">
+                  <input class="studio-input" id="lex-term" placeholder="Term (e.g. K8s)" aria-label="Term" />
+                  <input class="studio-input" id="lex-spoken" placeholder="Spoken (Kubernetes)" aria-label="Spoken form" />
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-lex-add">Add</button>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <div class="field-label"><span>EXPORT FOR CLI &amp; API</span><span class="mono">lexicon.json</span></div>
+                <p style="font-size:0.88rem">Rules here apply immediately inside the Synthesizer tab. Export to JSON and pass <code>--lexicon lexicon.json</code> in CLI or server calls.</p>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--sm" id="btn-lex-export">Download lexicon.json</button>
+                  <button type="button" class="btn btn--sm" id="btn-lex-test">Load Tech Demo into Synthesizer</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span></a>
+          <p style="margin-top:8px;max-width:48ch;font-size:0.86rem" data-i18n="footer_desc">
+            MIT-licensed open-weight multilingual TTS platform, acoustic mastering DSP, and studio workstation by Mustafa Babayev.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a class="footer-link" href="./" data-i18n="nav_home">Overview</a>
+          <a class="footer-link" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+          <a class="footer-link" href="./voices.html" data-i18n="nav_voices">Voices</a>
+          <a class="footer-link" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>
+        </div>
+      </div>
+      <p class="footer-note">All browser ONNX weights stay cached locally in OPFS and IndexedDB with zero telemetry.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./shell.js"></script>
+  <script type="module" src="./studio-app.js"></script>
+</body>
+</html>

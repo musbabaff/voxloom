@@ -3,16 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>404: Signal Lost | VoxLoom</title>
-  <meta name="description" content="Requested VoxLoom route could not be located. Return to the broadcast audition desk or API reference." />
-  <link rel="canonical" href="https://musbabaff.github.io/voxloom/404.html" />
+  <title>404 Signal Lost: VoxLoom</title>
+  <meta name="description" content="Requested VoxLoom studio route was not found. Return to the Voice Studio, Dubbing Suite, Voice Library, or API Reference." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <meta property="og:title" content="404: Signal Lost | VoxLoom" />
-  <meta property="og:description" content="Requested VoxLoom channel is offline. Return to the studio audition desk." />
-  <meta property="og:image" content="https://musbabaff.github.io/voxloom/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="font" type="font/woff2" href="./fonts/space-grotesk-600-latin.woff2" crossorigin />
-  <link rel="preload" as="font" type="font/woff2" href="./fonts/dm-sans-400-latin.woff2" crossorigin />
   <link rel="stylesheet" href="./fonts.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -21,62 +14,49 @@
   <header class="site-header">
     <div class="scale-strip" aria-hidden="true"></div>
     <div class="wrap header-inner">
-      <a class="brand" href="./">
-        <span class="brand-word"><span class="brand-dot" aria-hidden="true"></span>voxloom</span>
-        <span class="brand-ver">v0.3.0</span>
-      </a>
+      <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span><span class="brand-ver">v0.6.0</span></a>
       <nav class="site-nav" aria-label="Primary navigation">
-        <a class="nav-link nav-link--hide-sm" href="./">Audition Desk</a>
-        <a class="nav-link" href="./api.html">API &amp; CLI</a>
+        <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
+        <a class="nav-link nav-link--hide-sm" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+        <a class="nav-link nav-link--hide-sm" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+        <a class="nav-link nav-link--hide-sm" href="./voices.html" data-i18n="nav_voices">Voices</a>
+        <a class="nav-link nav-link--hide-sm" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true"><span class="theme-dot" aria-hidden="true"></span><span data-theme-label>Dark</span><span class="sr-only"> theme</span></button>
+        <label class="sr-only" for="ui-lang">Interface language</label>
+        <select class="lang-select" id="ui-lang" data-lang-select aria-label="Interface language"><option value="en" selected>EN</option></select>
         <a class="nav-link nav-link--accent" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
+    <nav class="mobile-subnav" aria-label="Page navigation">
+      <div class="wrap mobile-subnav-inner">
+        <a href="./">Overview</a>
+        <a href="./studio.html">Studio</a>
+        <a href="./dubbing.html">Dubbing</a>
+        <a href="./voices.html">Voices</a>
+        <a href="./api.html">API</a>
+      </div>
+    </nav>
   </header>
 
   <main id="main">
-    <section class="hero hero--lost">
-      <div class="wrap lost-grid">
-        <div class="hero-stack">
-          <div class="spec-tag">
-            <span>HTTP 404</span>
-            <strong>CHANNEL OFFLINE · -INF LUFS</strong>
-          </div>
-          <h1>Signal lost on this route.</h1>
-          <p class="hero-lead">
-            The page you requested does not exist on this VoxLoom console. Return to the live A/B broadcast audition desk or open the API and CLI reference.
-          </p>
+    <section class="hero" style="padding:72px 0 96px">
+      <div class="wrap two-col">
+        <div class="hero-copy">
+          <div class="spec-tag spec-tag--err">HTTP 404 · CARRIER SIGNAL LOST</div>
+          <h1>Route not patched on this console.</h1>
+          <p class="hero-lead">The page you requested does not exist on this VoxLoom studio host. Jump back to the Voice Studio, Dubbing Suite, or API docs.</p>
           <div class="hero-actions">
-            <a class="btn btn--primary" href="./">Return to Audition Desk</a>
-            <a class="btn" href="./api.html">Open API Reference</a>
+            <a class="btn btn--primary" href="./">Return to Overview</a>
+            <a class="btn" href="./studio.html">Open Voice Studio</a>
+            <a class="btn" href="./api.html">Read API Reference</a>
           </div>
         </div>
-
-        <div class="monitor" role="img" aria-label="Flatlined oscilloscope showing no signal at negative infinity LUFS">
-          <div class="monitor-top">
-            <strong>ROUTE MONITOR · NO CARRIER</strong>
-            <div class="monitor-readouts">
-              <span>LOUDNESS <strong>-INF LUFS</strong></span>
-              <span>PEAK <strong>0.00 V</strong></span>
-            </div>
-          </div>
-          <svg viewBox="0 0 520 140" width="520" height="140" style="width:100%;height:auto;display:block;background:#0F1216;border:1px solid #2B313C;border-radius:2px">
-            <g stroke="#1E242E" stroke-width="1">
-              <line x1="65" y1="0" x2="65" y2="140" />
-              <line x1="130" y1="0" x2="130" y2="140" />
-              <line x1="195" y1="0" x2="195" y2="140" />
-              <line x1="260" y1="0" x2="260" y2="140" />
-              <line x1="325" y1="0" x2="325" y2="140" />
-              <line x1="390" y1="0" x2="390" y2="140" />
-              <line x1="455" y1="0" x2="455" y2="140" />
-              <line x1="0" y1="35" x2="520" y2="35" />
-              <line x1="0" y1="105" x2="520" y2="105" />
-            </g>
-            <line x1="0" y1="70" x2="520" y2="70" stroke="#C93B14" stroke-width="2" stroke-dasharray="6 4" />
-            <circle cx="260" cy="70" r="4.5" fill="#C93B14" />
-          </svg>
-          <div class="vu-track" aria-hidden="true">
-            <div class="vu-bar" style="width:2%"></div>
-          </div>
+        <div class="monitor" style="padding:20px">
+          <div class="monitor-top"><strong>TELEMETRY · 404</strong><span>FLOOR <strong>-96.0 dBFS</strong></span></div>
+          <pre class="code-pre" tabindex="0" style="padding:12px;white-space:pre-wrap;overflow-wrap:anywhere"><code>STATUS:  404 NOT FOUND
+CONSOLE: voxloom v0.6.0
+ROUTES:  /  /studio.html  /dubbing.html
+         /voices.html  /api.html</code></pre>
         </div>
       </div>
     </section>
@@ -86,24 +66,25 @@
     <div class="wrap">
       <div class="footer-grid">
         <div>
-          <a class="brand" href="./"><span class="brand-word"><span class="brand-dot" aria-hidden="true"></span>voxloom</span></a>
-          <p style="margin-top:8px;max-width:46ch;font-size:0.88rem">
-            MIT-licensed multilingual neural speech engine, spoken-text normalizer, and broadcast mastering DSP by Mustafa Babayev.
+          <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span></a>
+          <p style="margin-top:8px;max-width:48ch;font-size:0.86rem" data-i18n="footer_desc">
+            MIT-licensed open-weight multilingual TTS platform, acoustic mastering DSP, and studio workstation by Mustafa Babayev.
           </p>
         </div>
         <div class="footer-links">
-          <a class="footer-link" href="./">Audition Desk</a>
-          <a class="footer-link" href="./api.html">API Reference</a>
-          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm Package</a>
+          <a class="footer-link" href="./" data-i18n="nav_home">Overview</a>
+          <a class="footer-link" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+          <a class="footer-link" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+          <a class="footer-link" href="./voices.html" data-i18n="nav_voices">Voices</a>
+          <a class="footer-link" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>
         </div>
       </div>
-      <p class="footer-note">
-        Upstream open-weight speech credits: Kokoro-82M ONNX (Apache-2.0 via hexgrad &amp; onnx-community) and Piper VITS voices (MIT via rhasspy/piper-voices). No proprietary voices or telemetry included.
-      </p>
+      <p class="footer-note">Licensed under MIT. Zero runtime dependencies. Built for open-weight speech synthesis.</p>
     </div>
   </footer>
 
-  <script type="module" src="./transition.js"></script>
+  <script type="module" src="./shell.js"></script>
 </body>
 </html>

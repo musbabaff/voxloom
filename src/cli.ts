@@ -26,7 +26,7 @@ import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav } from "./wav.js";
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 

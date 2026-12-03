@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoxLoom Voice Library: 71 Open-Weight Voices &amp; Mastering Bench</title>
+  <meta name="description" content="Explore 71 open-weight neural voices across Turkish, English, European, Asian, and Arabic models, plus our interactive four-stage acoustic mastering bench." />
+  <link rel="canonical" href="https://musbabaff.github.io/voxloom/voices.html" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VoxLoom Open-Weight Voice Library" />
+  <meta property="og:description" content="Search 71 multilingual open-weight TTS voices and inspect the four-stage VoxLoom mastering bench." />
+  <meta property="og:image" content="https://musbabaff.github.io/voxloom/og.png" />
+  <meta property="og:url" content="https://musbabaff.github.io/voxloom/voices.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/space-grotesk-600-latin.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/dm-sans-400-latin.woff2" crossorigin />
+  <link rel="stylesheet" href="./fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="scale-strip" aria-hidden="true"></div>
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>voxloom</span>
+        <span class="brand-ver">v0.6.0</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
+        <a class="nav-link nav-link--hide-sm" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+        <a class="nav-link nav-link--hide-sm" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+        <a class="nav-link nav-link--hide-sm" href="./voices.html" aria-current="page" data-i18n="nav_voices">Voices</a>
+        <a class="nav-link nav-link--hide-sm" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true"><span class="theme-dot" aria-hidden="true"></span><span data-theme-label>Dark</span><span class="sr-only"> theme</span></button>
+        <label class="sr-only" for="ui-lang">Interface language</label>
+        <select class="lang-select" id="ui-lang" data-lang-select aria-label="Interface language"><option value="en" selected>EN</option></select>
+        <a class="nav-link nav-link--accent" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+    <nav class="mobile-subnav" aria-label="Page navigation">
+      <div class="wrap mobile-subnav-inner">
+        <a href="./">Overview</a>
+        <a href="./studio.html">Studio</a>
+        <a href="./dubbing.html">Dubbing</a>
+        <a href="./voices.html" aria-current="page">Voices</a>
+        <a href="./api.html">API</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero hero--compact">
+      <div class="wrap">
+        <div class="spec-tag">OPEN-WEIGHT CATALOG · 71 VOICES · APACHE-2.0 &amp; MIT</div>
+        <h1 style="margin-top:14px" data-i18n="voices_h1">Open-Weight Voice Library</h1>
+        <p class="hero-lead" style="margin-top:10px" data-i18n="voices_lead">
+          Filter all featured neural voices by language or runtime, load any speaker directly into the Studio, and inspect the four-stage acoustic mastering bench.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:36px">
+      <div class="wrap">
+        <div class="section-head" style="margin-bottom:20px">
+          <div>
+            <span class="section-kicker">FEATURED DIRECTORY</span>
+            <h2>Browse open-weight speakers by runtime.</h2>
+          </div>
+          <p>Select any speaker to load it directly into the Voice Studio or copy its API alias.</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+          <div class="chip-row" id="voice-filters" role="group" aria-label="Filter voices">
+            <button type="button" class="chip" data-vfilter="all" aria-pressed="true">All Featured (18)</button>
+            <button type="button" class="chip" data-vfilter="tr" aria-pressed="false">Turkish (TR)</button>
+            <button type="button" class="chip" data-vfilter="en" aria-pressed="false">English</button>
+            <button type="button" class="chip" data-vfilter="eu" aria-pressed="false">European</button>
+            <button type="button" class="chip" data-vfilter="asia" aria-pressed="false">Asian &amp; Arabic</button>
+            <button type="button" class="chip" data-vfilter="live" aria-pressed="false">Browser Instant</button>
+          </div>
+          <label class="sr-only" for="voice-search">Search voices</label>
+          <input class="studio-input" id="voice-search" placeholder="Search voice, lang, license..." style="max-width:290px" />
+        </div>
+
+        <div class="voice-grid" id="voice-grid"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
+          <p class="mono" id="voice-count" style="font-size:0.78rem;color:var(--muted)"></p>
+          <button type="button" class="btn btn--sm" id="btn-toggle-all-voices">Show All 18 Voices</button>
+        </div>
+
+        <div class="compare-grid" style="margin-top:34px" aria-label="Realism tiers">
+          <article class="compare-card">
+            <span class="room-kicker">TIER 0 · BROWSER / GOOGLE TTS</span>
+            <h3>Robotic OS Speech</h3>
+            <ul class="compare-list">
+              <li>Flat intonation with raw symbol reading errors</li>
+              <li>Metallic vocoder harshness and dead pauses</li>
+              <li>Zero WAV, SRT, or viseme export</li>
+            </ul>
+          </article>
+          <article class="compare-card">
+            <span class="room-kicker">TIER 1 · VOXLOOM BROWSER ONNX</span>
+            <h3>Instant Zero-GPU Neural</h3>
+            <ul class="compare-list">
+              <li>Turkish Piper WASM + fp32 WebGPU Kokoro</li>
+              <li>De-esser, booth ambience and -16 LUFS DSP</li>
+              <li>256-D latent blending, WSOLA dub &amp; Shorts</li>
+            </ul>
+          </article>
+          <article class="compare-card compare-card--highlight">
+            <span class="room-kicker">TIER 2 · VOXLOOM 2B GPU / HF SPACE</span>
+            <h3>Indistinguishable Human Speech</h3>
+            <ul class="compare-list">
+              <li>Qwen3-TTS, Chatterbox MIT &amp; Ahenk 2B TR</li>
+              <li>3 to 5s zero-shot voice cloning and emotion</li>
+              <li>ElevenLabs &amp; OpenAI drop-in API + SSE stream</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt" id="signal-bench">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">SIGNAL ARCHITECTURE</span>
+            <h2>Four calibrated stages from raw text to broadcast WAV.</h2>
+          </div>
+          <p>
+            Scrub or click any stage below to inspect how VoxLoom eliminates robotic sibilance, dead gaps, and erratic gain.
+          </p>
+        </div>
+
+        <div class="bench-layout">
+          <div class="bench-mount iso" data-theme="dark" id="bench-mount"></div>
+
+          <div class="stage-list" role="group" aria-label="Mastering pipeline stages">
+            <button type="button" class="stage-card" aria-pressed="false">
+              <div class="voice-top">
+                <strong style="color:var(--ink)">1. Spoken-Text Normalizer &amp; Lexicon</strong>
+                <span class="mono" style="font-size:0.73rem;color:var(--accent-bright)">0.4 ms</span>
+              </div>
+              <p style="font-size:0.86rem">Expands Turkish suffix-aware numbers, dates, currencies, expressive tags, SSML breaks, and technical lexicons cleanly.</p>
+            </button>
+            <button type="button" class="stage-card" aria-pressed="false">
+              <div class="voice-top">
+                <strong style="color:var(--ink)">2. Open-Weight Neural Weave</strong>
+                <span class="mono" style="font-size:0.73rem;color:var(--accent-bright)">24 kHz ONNX / 2B</span>
+              </div>
+              <p style="font-size:0.86rem">Synthesizes via browser Turkish Piper WASM, fp32 WebGPU Kokoro with 256-D latent blending, or local Qwen3-TTS and Chatterbox GPUs.</p>
+            </button>
+            <button type="button" class="stage-card" aria-pressed="false">
+              <div class="voice-top">
+                <strong style="color:var(--ink)">3. Breath, Sigh &amp; Room-Tone Stitch</strong>
+                <span class="mono" style="font-size:0.73rem;color:var(--accent-bright)">-62 dBFS floor</span>
+              </div>
+              <p style="font-size:0.86rem">Applies 10 ms Hann fades, organic breath and sigh envelopes, WSOLA slot sync, and pink-filtered room tone between sentences.</p>
+            </button>
+            <button type="button" class="stage-card" aria-pressed="true">
+              <div class="voice-top">
+                <strong style="color:var(--ink)">4. De-Esser, Booth &amp; LUFS Master</strong>
+                <span class="mono" style="font-size:0.73rem;color:var(--accent-bright)">-16.0 LUFS</span>
+              </div>
+              <p style="font-size:0.86rem">Runs studio warmth EQ, 5.4 to 8.8 kHz dynamic de-essing, 2.4:1 compression, vocal-booth early reflections, and -1.0 dBTP peak limiting.</p>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span></a>
+          <p style="margin-top:8px;max-width:48ch;font-size:0.86rem" data-i18n="footer_desc">
+            MIT-licensed open-weight multilingual TTS platform, acoustic mastering DSP, and studio workstation by Mustafa Babayev.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a class="footer-link" href="./" data-i18n="nav_home">Overview</a>
+          <a class="footer-link" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+          <a class="footer-link" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+          <a class="footer-link" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>
+        </div>
+      </div>
+      <p class="footer-note">Run "npx voxloom voices" in your terminal to inspect all 71 voices and OpenAI + ElevenLabs alias mappings.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./shell.js"></script>
+  <script type="module" src="./voices-app.js"></script>
+</body>
+</html>

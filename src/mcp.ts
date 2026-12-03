@@ -105,7 +105,7 @@ export function createMcpHandler(engine: VoxLoom = new VoxLoom()) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "voxloom", version: "0.5.0" },
+          serverInfo: { name: "voxloom", version: "0.6.0" },
         },
       };
     }

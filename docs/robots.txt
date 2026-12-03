@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-
 Sitemap: https://musbabaff.github.io/voxloom/sitemap.xml

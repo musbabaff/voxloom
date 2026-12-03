@@ -1,75 +1,84 @@
-# VoxLoom v0.3.0 Launch & Distribution Kit
+# VoxLoom v0.6.0 Launch & Distribution Kit
 
-Ready-to-post copy for community platforms where human accounts are required.
+Ready-to-post copy for Hacker News, Reddit, Product Hunt, X, and LinkedIn (human-account channels).
 
 ---
 
 ## 1. Hacker News (`Show HN`)
 
 **Title:**
-`Show HN: VoxLoom – Open-source TTS studio with in-browser Turkish/EN ONNX, de-esser, latent blending & SRT`
+`Show HN: VoxLoom – Replace ElevenLabs with 1 line of code ($0/mo, local MIT TTS + browser studio)`
 
 **URL:**
 `https://musbabaff.github.io/voxloom/`
 
 **First Comment:**
 ```text
-Hi HN! I built VoxLoom (MIT, zero runtime npm dependencies) because most open-source TTS demos still sound metallic or robotic—usually because of what happens before and after the neural model:
+Hi HN! I built VoxLoom (MIT, zero runtime npm dependencies) to solve two frustrations with TTS:
+1. Paying cloud per-character fees for ElevenLabs / OpenAI Speech APIs.
+2. Open-source TTS demos still sounding metallic or robotic because raw symbols go straight to the model and chunks lack studio de-essing, room tone, and loudness mastering.
 
-1. Raw symbols go straight to the model (dates, currencies, percentages, Turkish suffixes like "1995'te" / "14:30'da", acronyms like K8s/PostgreSQL).
-2. Quantized WebGPU buzz + harsh 6-8 kHz sibilance + abrupt digital dead air between chunks.
+With VoxLoom v0.6.0 you can drop it in as a 1-line local replacement for both ElevenLabs (`/v1/text-to-speech/:voice_id`, `/stream`, `/with-timestamps`) and OpenAI (`/v1/audio/speech`, SSE `/v1/audio/stream`) — or open the multi-page browser studio directly with zero install:
 
-VoxLoom v0.3.0 includes:
-- Live Browser Studio (zero install): real in-browser Turkish Piper ONNX WASM + full fp32 WebGPU Kokoro-82M, instant Dry vs. Warm Studio / Intimate Podcast DSP switching, 256-float latent style-vector Voice Designer, Stereo Podcast renderer, 5s Mic Cloning Booth, and live Pronunciation Lexicon editor.
-- Pure-TypeScript DSP v2: close-mic warmth EQ, split-band 5.5-8.8 kHz dynamic de-esser, 2.4:1 RMS vocal compressor, subtle vocal-booth early reflections, breath/sigh envelopes, and ITU-R BS.1770 -16 LUFS / -1.0 dBTP limiting.
-- Production server & CLI: OpenAI-compatible `POST /v1/audio/speech`, low-latency SSE `POST /v1/audio/stream`, automatic SRT/VTT subtitles, SHA-256 disk/RAM cache, `voxloom podcast --stereo --bed music.wav`, `voxloom audiobook book.md`, `voxloom doctor`, Docker Compose, MCP stdio server, and an unpacked Chrome Natural Reader extension.
-- First-class local GPU connectors for 2026 2B human-parity open models: Qwen3-TTS (Apache-2.0), Chatterbox Multilingual (MIT), and Ahenk VoxCPM2 Turkish.
+- Live Multi-Page Browser Studio (EN / TR / AZ / DE / ES / FR):
+  * Voice Studio: in-browser Turkish Piper WASM + fp32 WebGPU Kokoro, instant Dry vs. Warm/Intimate DSP, 256-D latent voice blending, 5s mic cloning booth, live voice assistant, and zero-server 9:16 vertical Shorts/Reels `.webm` video export with live oscilloscope + karaoke captions.
+  * Dubbing & Podify Suite: drag-and-drop SRT video dubber with pure-TS pitch-preserving WSOLA time-stretching, NotebookLM-style article/URL -> 2-speaker stereo podcast producer, and a Blind A/B Voice Arena.
+  * Voice Library & Mastering Bench: searchable 71-voice catalog + interactive 4-stage acoustic mastering bench.
+- Game Dev & Coding Agent Features:
+  * 15-shape Oculus/Unity/Godot/Live2D lip-sync visemes JSON (`--visemes out.visemes.json`).
+  * 1-command coding-agent voice notifications (`npx voxloom hook install --target claude|cursor|shell`).
+- Ultra-Human 2B GPU Backends:
+  * Native connectors + 1-click Hugging Face Space template (`./huggingface-space/`) for Qwen3-TTS (Apache-2.0), Chatterbox Multilingual (MIT), and Ahenk VoxCPM2 Turkish.
 
-Repo: https://github.com/musbabaff/voxloom
+Live Studio: https://musbabaff.github.io/voxloom/
+GitHub: https://github.com/musbabaff/voxloom
 npm: https://www.npmjs.com/package/voxloom
 ```
 
 ---
 
-## 2. Reddit (`r/LocalLLaMA`, `r/opensource`, `r/typescript`, `r/MachineLearning`)
+## 2. Reddit (`r/LocalLLaMA`, `r/opensource`, `r/typescript`, `r/gamedev`)
 
 **Title:**
-`I built VoxLoom (MIT, 0 runtime deps): an open-source TTS studio & OpenAI speech API with in-browser Turkish/EN ONNX, true 256-D latent voice blending, de-esser + booth DSP, stereo podcasts, SRT subtitles, and Qwen3-TTS / Chatterbox support`
+`Replace ElevenLabs with 1 line of code ($0/mo, MIT): VoxLoom v0.6.0 adds ElevenLabs drop-in API, WSOLA SRT video dubbing, NotebookLM-style stereo podify, Unity/Godot lip-sync visemes, Claude Code voice hooks & 6-language Browser Studio`
 
 **Body:**
 ```markdown
-Tired of robotic browser/Google TTS and per-character cloud voice billing, I built **VoxLoom** (`npm i voxloom`), a zero-dependency TypeScript/Node TTS engine + live browser studio:
+Tired of robotic browser/Google TTS and monthly ElevenLabs bills, I built **VoxLoom** (`npm i voxloom`), a zero-dependency TypeScript/Node TTS engine + dark anodized multi-page browser studio:
 
-- **Live Studio (no login, runs locally in browser):** https://musbabaff.github.io/voxloom/
+- **Live Multi-Page Studio (zero install, 6 languages):** https://musbabaff.github.io/voxloom/
 - **GitHub (MIT):** https://github.com/musbabaff/voxloom
 - **npm:** https://www.npmjs.com/package/voxloom
 
-### What's inside v0.3.0
-- **Live Browser Workbench:**
-  - **Audition Desk:** Real in-browser Turkish ONNX (Piper WASM) + fp32 WebGPU Kokoro-82M, dual Waveform / 32-band FFT Spectrum scope, live karaoke chunk sync, one-click `.SRT` export, and instant Dry vs. Mastered DSP profile comparison.
-  - **256-D Latent Voice Designer:** Fetches real `510x256` Float32 Kokoro voice tensors and interpolates in latent style space (single-pass decode, zero chorus phasing).
-  - **Stereo Podcast Studio:** Multi-speaker equal-power stereo panning (Host left / Guest right) + 2ch WAV + SRT export.
-  - **5s Mic Cloning Booth** & **Pronunciation Lexicon Studio**.
-- **2026 SOTA Local GPU Connectors:** Drop-in support + 1-command launcher (`scripts/launch-human-tts.py`) for **Qwen3-TTS** (Apache-2.0), **Chatterbox Multilingual** (MIT), and **Ahenk VoxCPM2** (2B Turkish).
-- **CLI & Ecosystem:** `voxloom doctor`, `voxloom podcast --stereo --bed music.wav`, `voxloom audiobook book.md`, SSE `/v1/audio/stream`, SHA-256 audio cache, Docker Compose, MCP server for Claude Desktop/Cursor, and an unpacked Chrome Natural Reader extension.
+### What's new in v0.4.0 – v0.6.0
+1. **1-Line ElevenLabs & OpenAI Drop-In Server:** `POST /v1/text-to-speech/:voice_id` (+ `/stream` & `/with-timestamps`) and `POST /v1/audio/speech` (+ SSE `/v1/audio/stream`) with built-in SHA-256 disk/RAM cache.
+2. **WSOLA SRT Video Dubbing (`voxloom dub` + Browser Suite):** Drop an `.srt` file, synthesize each cue in natural Turkish/English, and automatically time-stretch each cue with pitch-preserving WSOLA so it lands inside its subtitle slot.
+3. **NotebookLM-Style Stereo Podcast Generator (`voxloom podify`):** Paste a URL or Markdown article -> 2-speaker Host/Guest stereo podcast with `-18 dB` music bed ducking + `.srt` captions (offline deterministic or local Ollama).
+4. **Browser 9:16 Vertical Shorts/Reels `.webm` Exporter:** Render a shareable dark oscilloscope + karaoke-caption talking clip directly in Canvas + MediaRecorder (zero server cost).
+5. **Unity / Unreal / Godot / Live2D Lip-Sync Visemes (`--visemes out.visemes.json`):** 15-shape Oculus viseme cues + 40 fps openness curve.
+6. **Coding Agent Voice Hooks (`npx voxloom hook install --target claude|cursor|shell`):** Let Claude Code or Cursor tell you aloud when tests finish or approval is needed.
+7. **1-Click Hugging Face Space 2B GPU Backend (`./huggingface-space/`):** Deploy Chatterbox Multilingual (MIT) or Qwen3-TTS (Apache-2.0) for human-parity Turkish + 23 languages and paste the Space URL into the Browser Studio.
 
-Feedback and PRs welcome!
+Feedback, benchmarks, and PRs welcome!
 ```
 
 ---
 
-## 3. Product Hunt / X / LinkedIn (Türkçe & İngilizce Kısa Tanıtım)
+## 3. X / LinkedIn (Türkçe & İngilizce)
 
-**Türkçe (X / LinkedIn):**
+**Türkçe:**
 ```text
-Google TTS ve robotik tarayıcı seslerinden bıkanlar için tamamen açık kaynak (MIT) VoxLoom v0.3.0 yayında!
+ElevenLabs'e aylık yüzlerce dolar ödemeden 1 satır kodla yerel, tamamen açık kaynak (MIT) alternatife geçin: VoxLoom v0.6.0 yayında!
 
-- Tarayıcıda sıfır kurulumla gerçek Türkçe Sinir Ağı ONNX + fp32 WebGPU Kokoro
-- 256-D Latent Ses Tasarımcısı, Stereo Podcast Stüdyosu, 5 sn Mikrofon Ses Klonlama ve Telaffuz Sözlüğü
-- Saf TypeScript Stüdyo DSP: Dinamik De-Esser, kabin ambıyansı, -16 LUFS mastering + otomatik SRT/VTT altyazı
-- Yerel GPU'da Qwen3-TTS, Chatterbox Multilingual ve Ahenk 2B Türkçe desteği + OpenAI uyumlu API + Chrome eklentisi
+Neler eklendi?
+- Birebir ElevenLabs (/v1/text-to-speech/:voice_id) + OpenAI API sunucusu ($0/ay)
+- WSOLA zaman-senkronlu SRT Video Dublaj Stüdyosu (ses tonunu bozmadan altyazıya sığdırır)
+- NotebookLM tarzı Makale/URL -> 2 Kişilik Stereo Podcast üretici (voxloom podify)
+- Tarayıcıda tek tıkla 9:16 Shorts/Reels/TikTok konuşan video (.webm) çıktısı
+- Unity / Godot / VTuber dudak senkronu (Viseme JSON + canlı ağız göstergesi)
+- Claude Code & Cursor sesli bildirim eklentisi (npx voxloom hook install)
+- 6 dil destekli (TR, EN, AZ, DE, ES, FR) yeni profesyonel karanlık stüdyo arayüzü + 1 tıkla Hugging Face Space 2B Türkçe GPU köprüsü
 
 Canlı Stüdyo: https://musbabaff.github.io/voxloom/
 GitHub: https://github.com/musbabaff/voxloom
-npm: npx voxloom doctor
 ```

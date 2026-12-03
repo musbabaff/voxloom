@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoxLoom Dubbing, Podify &amp; Blind Voice Arena</title>
+  <meta name="description" content="Pitch-safe WSOLA time-aligned SRT video dubbing, NotebookLM-style article to stereo podcast converter, and Blind A/B voice realism arena running locally in your browser." />
+  <link rel="canonical" href="https://musbabaff.github.io/voxloom/dubbing.html" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VoxLoom Dubbing, Podify &amp; Blind Voice Arena" />
+  <meta property="og:description" content="Dub SRT videos with pitch-safe WSOLA time alignment, turn articles into stereo podcasts, and compare TTS realism blindly." />
+  <meta property="og:image" content="https://musbabaff.github.io/voxloom/og.png" />
+  <meta property="og:url" content="https://musbabaff.github.io/voxloom/dubbing.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/space-grotesk-600-latin.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/dm-sans-400-latin.woff2" crossorigin />
+  <link rel="stylesheet" href="./fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="scale-strip" aria-hidden="true"></div>
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>voxloom</span>
+        <span class="brand-ver">v0.6.0</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
+        <a class="nav-link nav-link--hide-sm" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+        <a class="nav-link nav-link--hide-sm" href="./dubbing.html" aria-current="page" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+        <a class="nav-link nav-link--hide-sm" href="./voices.html" data-i18n="nav_voices">Voices</a>
+        <a class="nav-link nav-link--hide-sm" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true"><span class="theme-dot" aria-hidden="true"></span><span data-theme-label>Dark</span><span class="sr-only"> theme</span></button>
+        <label class="sr-only" for="ui-lang">Interface language</label>
+        <select class="lang-select" id="ui-lang" data-lang-select aria-label="Interface language"><option value="en" selected>EN</option></select>
+        <a class="nav-link nav-link--accent" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+    <nav class="mobile-subnav" aria-label="Page navigation">
+      <div class="wrap mobile-subnav-inner">
+        <a href="./">Overview</a>
+        <a href="./studio.html">Studio</a>
+        <a href="./dubbing.html" aria-current="page">Dubbing</a>
+        <a href="./voices.html">Voices</a>
+        <a href="./api.html">API</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero hero--compact">
+      <div class="wrap">
+        <div class="spec-tag">PRODUCTION SUITE · WSOLA DUBBING · STEREO PODIFY · BLIND ARENA</div>
+        <h1 style="margin-top:14px" data-i18n="dub_h1">Dubbing, Podify &amp; Blind Arena</h1>
+        <p class="hero-lead" style="margin-top:10px" data-i18n="dub_lead">
+          Time-align translated SRT subtitles with pitch-safe WSOLA stretching, convert articles into stereo two-speaker podcasts, and challenge your ears in a blind A/B test.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:34px">
+      <div class="wrap">
+        <div class="console-card">
+          <div class="daw-tabs" role="tablist" aria-label="Production tools">
+            <button type="button" class="chip" role="tab" id="dtab-srt" data-dtab="srt" aria-selected="true">SRT Video Dubbing (WSOLA)</button>
+            <button type="button" class="chip" role="tab" id="dtab-podify" data-dtab="podify" aria-selected="false">Article -&gt; Stereo Podcast (Podify)</button>
+            <button type="button" class="chip" role="tab" id="dtab-arena" data-dtab="arena" aria-selected="false">Blind A/B Voice Arena</button>
+          </div>
+
+          <!-- TAB 1: SRT VIDEO DUBBING -->
+          <div class="daw-panel" role="tabpanel" id="dpanel-srt" aria-labelledby="dtab-srt">
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <label for="dub-srt-input">SRT / WEBVTT SUBTITLE TRACK</label>
+                  <label class="cue-chip" for="dub-srt-file" style="cursor:pointer">Upload .SRT</label>
+                  <input id="dub-srt-file" type="file" accept=".srt,.vtt,.txt" style="display:none" />
+                </div>
+                <textarea class="script-input mono" id="dub-srt-input" rows="8" style="font-size:0.78rem">1
+00:00:00,000 --> 00:00:02,600
+VoxLoom dublaj stüdyosuna hoş geldiniz.
+
+2
+00:00:02,900 --> 00:00:05,800
+Her altyazı satırı perde bozmayan WSOLA algoritmasıyla tam zamanında hizalanır.
+
+3
+00:00:06,200 --> 00:00:08,900
+Üstelik tamamı tarayıcınızda yerel ve ücretsiz çalışır.</textarea>
+              </div>
+
+              <div class="sub-card">
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="dub-voice">DUBBING VOICE</label>
+                    <select class="studio-select" id="dub-voice">
+                      <option value="tr_fahrettin" selected>tr_fahrettin (Turkish WASM)</option>
+                      <option value="tr_dfki">tr_dfki (Turkish Broadcast)</option>
+                      <option value="af_heart">af_heart (English WebGPU fp32)</option>
+                      <option value="am_michael">am_michael (English Baritone)</option>
+                      <option value="ef_dora">ef_dora (Spanish WebGPU)</option>
+                      <option value="ff_siwis">ff_siwis (French WebGPU)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="dub-max-speed">MAX WSOLA FIT SPEED</label>
+                    <select class="studio-select" id="dub-max-speed">
+                      <option value="1.35">1.35x (Natural)</option>
+                      <option value="1.45" selected>1.45x (Balanced)</option>
+                      <option value="1.65">1.65x (Tight Sync)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <span>OPTIONAL VIDEO PREVIEW (PLAYS MUTED IN SYNC WITH DUB)</span>
+                    <label class="cue-chip" for="dub-video-file" style="cursor:pointer">Load .MP4 / .WebM</label>
+                    <input id="dub-video-file" type="file" accept="video/*" style="display:none" />
+                  </div>
+                  <video id="dub-video-el" muted playsinline controls style="width:100%;max-height:175px;background:#07090C;border-radius:4px;border:1px solid var(--line)" hidden></video>
+                </div>
+
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-run-dub">Synthesize Time-Aligned Dub</button>
+                  <button type="button" class="btn btn--sm" id="btn-dl-dub" disabled>Download Dubbed WAV</button>
+                </div>
+                <div class="status-bar"><span id="dub-status">Parses SRT timestamps, synthesizes each cue, compresses overlong lines with pitch-safe WSOLA, and masters to -16.0 LUFS.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: NOTEBOOKLM-STYLE PODIFY -->
+          <div class="daw-panel" role="tabpanel" id="dpanel-podify" aria-labelledby="dtab-podify" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <label class="field-label" for="pod-article">PASTE ARTICLE, NOTES, OR MARKDOWN</label>
+                <textarea class="script-input" id="pod-article" rows="6"># Açık Kaynak Ses Devrimi 2026
+Geliştiriciler artık bulut ses API'lerine karakter başına ücret ödemeden kendi bilgisayarlarında ve tarayıcılarında doğal Türkçe ses üretebiliyor.
+
+Dinamik de-esser, vokal kabin erken yansımaları ve eksi on altı LUFS mastering sayesinde yapay zeka sesindeki metalik tını tamamen kayboluyor.
+
+Üstelik tek komutla SRT altyazı, stereo podcast ve oyun karakterleri için dudak senkronu çıktısı alınabiliyor.</textarea>
+                <button type="button" class="btn btn--sm" id="btn-scriptify">Generate [Host] / [Guest] Script</button>
+              </div>
+
+              <div class="sub-card">
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="pod-host">HOST VOICE (LEFT -24%)</label>
+                    <select class="studio-select" id="pod-host">
+                      <option value="tr_fahrettin" selected>tr_fahrettin (Turkish WASM)</option>
+                      <option value="af_heart">af_heart (US Flagship)</option>
+                      <option value="bf_emma">bf_emma (UK Studio)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="pod-guest">GUEST VOICE (RIGHT +24%)</label>
+                    <select class="studio-select" id="pod-guest">
+                      <option value="tr_dfki" selected>tr_dfki (Turkish Broadcast)</option>
+                      <option value="am_michael">am_michael (US Baritone)</option>
+                      <option value="bm_george">bm_george (UK Anchor)</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="field-label" for="pod-script">CONVERSATION SCRIPT (EDITABLE)</label>
+                <textarea class="script-input" id="pod-script" rows="5">[Host]: Merhaba, bugünkü teknoloji özetine hoş geldiniz! [breath] Masamızda açık kaynak ses devrimi var.
+[Guest]: Hoş bulduk! [pause 250ms] Artık geliştiriciler karakter başına ücret ödemeden stüdyo kalitesinde yerel Türkçe ses üretebiliyor.
+[Host]: Üstelik tek tıkla stereo podcast ve SRT altyazı çıktısı alınabiliyor.</textarea>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-render-pod">Render Stereo Podcast</button>
+                  <button type="button" class="btn btn--sm" id="btn-dl-pod-wav" disabled>Download Stereo WAV</button>
+                  <button type="button" class="btn btn--sm" id="btn-dl-pod-srt" disabled>Download .SRT</button>
+                </div>
+                <div class="status-bar"><span id="pod-status">Equal-power stereo soundstage (Host left, Guest right), room tone gaps, and -16.0 LUFS mastering.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: BLIND A/B VOICE ARENA -->
+          <div class="daw-panel" role="tabpanel" id="dpanel-arena" aria-labelledby="dtab-arena" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>BLIND REALISM CHALLENGE (RANDOMIZED CHANNELS)</span>
+                  <span class="mono" id="arena-score">VOXLOOM WINS: 0 / 0</span>
+                </div>
+                <p style="font-size:0.9rem">
+                  Listen to Mystery Sample X and Mystery Sample Y without knowing which engine generated which. Vote for the voice that sounds more human and natural, then reveal the real engines.
+                </p>
+                <div class="norm-box" id="arena-prompt">
+                  Saat 14:30 itibarıyla yeni sistem %98 hızla devreye alındı. Şimdi doğal konuşma tonunu karşılaştırıyoruz.
+                </div>
+                <div class="row-2">
+                  <button type="button" class="btn btn--sm" id="arena-play-x">Listen Mystery X</button>
+                  <button type="button" class="btn btn--sm" id="arena-play-y">Listen Mystery Y</button>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <div class="field-label"><span>CAST YOUR BLIND VOTE</span><span class="mono" id="arena-round">ROUND 1</span></div>
+                <div class="row-2">
+                  <button type="button" class="btn btn--primary btn--sm" id="arena-vote-x">X Sounds More Human</button>
+                  <button type="button" class="btn btn--primary btn--sm" id="arena-vote-y">Y Sounds More Human</button>
+                </div>
+                <button type="button" class="btn btn--sm" id="arena-next">Shuffle Next Round</button>
+                <div class="status-bar"><span id="arena-status">Play both samples first, then vote to reveal which channel used VoxLoom Neural + DSP v2 vs raw Browser TTS.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span></a>
+          <p style="margin-top:8px;max-width:48ch;font-size:0.86rem" data-i18n="footer_desc">
+            MIT-licensed open-weight multilingual TTS platform, acoustic mastering DSP, and studio workstation by Mustafa Babayev.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a class="footer-link" href="./" data-i18n="nav_home">Overview</a>
+          <a class="footer-link" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+          <a class="footer-link" href="./voices.html" data-i18n="nav_voices">Voices</a>
+          <a class="footer-link" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>
+        </div>
+      </div>
+      <p class="footer-note">WSOLA time-stretching, stereo panning, and loudness mastering execute 100% client-side in your browser.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./shell.js"></script>
+  <script type="module" src="./dubbing-app.js"></script>
+</body>
+</html>

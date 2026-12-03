@@ -186,7 +186,7 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.5.0",
+        version: "0.6.0",
         voices: VOICE_CATALOG.length,
         cache: engine.getCacheStats() ?? null,
       });
