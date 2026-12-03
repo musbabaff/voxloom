@@ -26,7 +26,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="./">
         <span class="brand-word"><span class="brand-dot" aria-hidden="true"></span>voxloom</span>
-        <span class="brand-ver">v0.1.0</span>
+        <span class="brand-ver">v0.2.0</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a class="nav-link nav-link--hide-sm" href="./#audition">Audition</a>
@@ -148,48 +148,46 @@
         <div class="doc-grid">
           <article class="doc-card">
             <div class="doc-card-head">
-              <h3>Kokoro-82M (Node CPU, 54 voices)</h3>
-              <button type="button" class="btn btn--sm" data-copy-target="code-kokoro" aria-label="Copy Kokoro-82M setup commands">Copy</button>
+              <h3>Chatterbox Multilingual (MIT, Turkish + 23 langs)</h3>
+              <button type="button" class="btn btn--sm" data-copy-target="code-kokoro" aria-label="Copy Chatterbox Multilingual setup commands">Copy</button>
             </div>
-            <p>Install the optional Apache-2.0 ONNX runtime package once. Model weights download automatically on first call.</p>
-            <pre><code id="code-kokoro">npm install voxloom kokoro-js
-npx voxloom speak "Hello studio." --voice af_heart --out hello.wav</code></pre>
+            <p>Truly human Turkish &amp; 23 languages with emotion exaggeration and 5s zero-shot voice cloning:</p>
+            <pre><code id="code-kokoro">pip install fastapi uvicorn soundfile chatterbox-tts
+python scripts/launch-human-tts.py --engine chatterbox --port 8004
+npx voxloom serve --chatterbox-url http://127.0.0.1:8004 --port 8880</code></pre>
           </article>
 
           <article class="doc-card">
             <div class="doc-card-head">
-              <h3>Native Turkish via Piper VITS ONNX</h3>
-              <button type="button" class="btn btn--sm" data-copy-target="code-piper" aria-label="Copy Turkish Piper setup commands">Copy</button>
+              <h3>Qwen3-TTS (Apache-2.0, Turkish + Style Prompts)</h3>
+              <button type="button" class="btn btn--sm" data-copy-target="code-piper" aria-label="Copy Qwen3-TTS setup commands">Copy</button>
             </div>
-            <p>Download <code>tr_TR-fahrettin-medium.onnx</code> and its <code>.onnx.json</code> from rhasspy/piper-voices into <code>./models</code> and run:</p>
-            <pre><code id="code-piper">export VOXLOOM_PIPER_DIR=./models
-npx voxloom speak "Saat 14:30 için ₺250 hazır." --lang tr --out tr.wav</code></pre>
+            <p>Alibaba's 2026 flagship open-weight speech model with natural vocal acting prompts and 3s voice cloning:</p>
+            <pre><code id="code-piper">pip install fastapi uvicorn soundfile qwen-tts
+python scripts/launch-human-tts.py --engine qwen3 --port 8005
+npx voxloom speak "1995'te kurulan sistem 14:30'da hazır." \
+  --qwen-url http://127.0.0.1:8005 --voice qwen3_turkish --out tr.wav</code></pre>
           </article>
 
           <article class="doc-card">
             <div class="doc-card-head">
-              <h3>Local GPU Server (VoxCPM / Qwen3-TTS)</h3>
-              <button type="button" class="btn btn--sm" data-copy-target="code-gpu" aria-label="Copy local GPU server commands">Copy</button>
+              <h3>Kokoro-82M &amp; Native Turkish Piper (Zero GPU)</h3>
+              <button type="button" class="btn btn--sm" data-copy-target="code-gpu" aria-label="Copy CPU ONNX setup commands">Copy</button>
             </div>
-            <p>Forward synthesis to any OpenAI-compatible local GPU server while keeping VoxLoom normalization and -16 LUFS mastering:</p>
-            <pre><code id="code-gpu">npx voxloom speak "Studio master check." \
-  --openai-url http://127.0.0.1:8000/v1 \
-  --out gpu-mastered.wav</code></pre>
+            <p>Lightweight Apache-2.0 &amp; MIT CPU ONNX weights with warm studio mastering &amp; voice blending:</p>
+            <pre><code id="code-gpu">npm install voxloom kokoro-js
+npx voxloom speak "Hello studio." --voice af_heart:0.65+af_bella:0.35 --profile warm --out hello.wav</code></pre>
           </article>
 
           <article class="doc-card">
             <div class="doc-card-head">
-              <h3>LLM Token Streaming Chunker</h3>
-              <button type="button" class="btn btn--sm" data-copy-target="code-stream" aria-label="Copy LLM streaming chunker snippet">Copy</button>
+              <h3>Ahenk VoxCPM2 Turkish + LLM Streaming</h3>
+              <button type="button" class="btn btn--sm" data-copy-target="code-stream" aria-label="Copy Ahenk and streaming snippet">Copy</button>
             </div>
-            <p>Feed incremental tokens directly from an LLM stream and synthesize each completed sentence without waiting for the full reply:</p>
-            <pre><code id="code-stream">import { createStreamingChunker } from "voxloom";
-const chunker = createStreamingChunker();
-for await (const token of llmStream) {
-  for (const chunk of chunker.push(token)) {
-    await enqueueSpeech(chunk.text);
-  }
-}</code></pre>
+            <p>Connect dedicated 2B Turkish Ahenk LoRA (6 emotions) or stream LLM tokens incrementally:</p>
+            <pre><code id="code-stream">import { VoxLoom, AhenkBackend } from "voxloom";
+const vox = new VoxLoom({ backends: [new AhenkBackend({ baseUrl: "http://127.0.0.1:8006" })] });
+const res = await vox.speak({ text: "Merhaba! [breath] Hazır mıyız?", voice: "ahenk_tr", emotion: "warm" });</code></pre>
           </article>
         </div>
       </div>

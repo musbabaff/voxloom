@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { chunkSpeechText } from "./chunker.js";
 import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
-import type { AudioFormat, BackendId } from "./types.js";
+import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
 import { listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
 
 export interface VoxLoomServerOptions {
@@ -182,7 +182,7 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.1.0",
+        version: "0.2.0",
         voices: VOICE_CATALOG.length,
       });
       return;
@@ -232,13 +232,20 @@ async function handleRequest(
       const speed = typeof body["speed"] === "number" ? body["speed"] : undefined;
       const rawFmt = typeof body["response_format"] === "string" ? body["response_format"].toLowerCase() : "wav";
       const format: AudioFormat = rawFmt === "pcm" ? "pcm" : "wav";
-      const master = typeof body["master"] === "boolean" ? body["master"] : true;
+      const masterBool = typeof body["master"] === "boolean" ? body["master"] : true;
+      const profile = typeof body["profile"] === "string" ? (body["profile"] as MasteringProfile) : undefined;
+      const master = masterBool ? (profile ? { enabled: true, profile } : true) : false;
       const normalize = typeof body["normalize"] === "boolean" ? body["normalize"] : true;
       const dialogue = body["dialogue"] === true;
+      const instruct = typeof body["instruct"] === "string" ? body["instruct"] : undefined;
+      const emotion = typeof body["emotion"] === "string" ? body["emotion"] : undefined;
+      const exaggeration = typeof body["exaggeration"] === "number" ? body["exaggeration"] : undefined;
+      const cfgWeight = typeof body["cfg_weight"] === "number" ? body["cfg_weight"] : undefined;
+      const referenceAudio = typeof body["reference_audio"] === "string" ? body["reference_audio"] : undefined;
 
       const result = dialogue
-        ? await engine.dialogue(input, { lang, speed, format, master, normalize })
-        : await engine.speak({ text: input, voice, lang, speed, format, master, normalize });
+        ? await engine.dialogue(input, { lang, speed, format, master, normalize, instruct, emotion, exaggeration, cfgWeight, referenceAudio })
+        : await engine.speak({ text: input, voice, lang, speed, format, master, normalize, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
 
       res.statusCode = 200;
       res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");

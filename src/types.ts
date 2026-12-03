@@ -1,4 +1,13 @@
-export type BackendId = "kokoro" | "piper" | "openai" | "custom";
+export type BackendId =
+  | "kokoro"
+  | "piper"
+  | "chatterbox"
+  | "qwen3"
+  | "ahenk"
+  | "openai"
+  | "custom";
+
+export type MasteringProfile = "warm" | "broadcast" | "natural" | "raw";
 
 export type AudioFormat = "wav" | "pcm";
 
@@ -63,17 +72,21 @@ export interface DialogueTurn {
 export interface MasteringOptions {
   /** Enable studio vocal mastering pipeline. Default: true. */
   readonly enabled?: boolean;
+  /** Acoustic EQ & dynamics profile: 'warm' (studio mic warmth + de-shimmer), 'broadcast', 'natural', or 'raw'. Default: 'warm'. */
+  readonly profile?: MasteringProfile;
   /** Target integrated loudness in LUFS (ITU-R BS.1770). Default: -16. */
   readonly targetLufs?: number;
   /** True-peak ceiling in dBFS. Default: -1.0. */
   readonly peakCeilingDb?: number;
-  /** Apply gentle vocal presence & de-esser biquad EQ. Default: true. */
+  /** Apply vocal warmth & de-shimmer biquad EQ. Default: true. */
   readonly vocalEq?: boolean;
+  /** Apply gentle studio vocal compression for natural syllable cohesion. Default: true. */
+  readonly compressor?: boolean;
   /** Add subtle studio room-tone (-62 dBFS) during stitched pauses. Default: true. */
   readonly roomTone?: boolean;
   /** Room tone level in dBFS. Default: -62. */
   readonly roomToneDb?: number;
-  /** Fade in/out duration per chunk in milliseconds. Default: 8. */
+  /** Fade in/out duration per chunk in milliseconds. Default: 10. */
   readonly edgeFadeMs?: number;
 }
 
@@ -101,6 +114,16 @@ export interface SynthesisRequest {
   readonly master?: boolean | MasteringOptions;
   readonly sampleRate?: number;
   readonly maxChunkChars?: number;
+  /** Optional natural-language vocal acting/style prompt (e.g. Qwen3-TTS 'Warm Turkish podcast host'). */
+  readonly instruct?: string;
+  /** Optional emotion label (e.g. Ahenk 'warm' | 'happy' | 'calm' | 'neutral'). */
+  readonly emotion?: string;
+  /** Optional expressiveness / emotion exaggeration 0.0–1.0 (Chatterbox Multilingual). */
+  readonly exaggeration?: number;
+  /** Optional CFG pacing weight 0.1–1.0 (Chatterbox Multilingual). */
+  readonly cfgWeight?: number;
+  /** Optional path or URL to a 3–10s reference voice clip for zero-shot cloning (Qwen3-TTS / Chatterbox). */
+  readonly referenceAudio?: string;
 }
 
 export interface SynthesisResult {
@@ -137,5 +160,10 @@ export interface TtsBackend {
     lang: string;
     speed: number;
     blend?: readonly VoiceBlendComponent[];
+    instruct?: string;
+    emotion?: string;
+    exaggeration?: number;
+    cfgWeight?: number;
+    referenceAudio?: string;
   }): Promise<AudioBufferData>;
 }

@@ -1,6 +1,6 @@
 {
   "name": "voxloom",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Studio-realistic multilingual open-source TTS engine, human prosody normalizer, -16 LUFS vocal mastering DSP, OpenAI-compatible /v1/audio/speech API server, CLI, MCP server, and Browser WebGPU studio.",
   "license": "MIT",
   "author": "Mustafa Babayev <musbabaff@users.noreply.github.com>",

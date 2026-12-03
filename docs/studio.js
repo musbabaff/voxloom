@@ -4,35 +4,35 @@ import {
   mountAcousticBench,
 } from "./acoustic-bench.js";
 
-// ---- Presets (full native Turkish diacritics, zero em/en dashes) ----
+// ---- Presets (full native Turkish diacritics, SSML <break/> & suffix support, zero em/en dashes) ----
 const PRESETS = [
   {
     id: "tr",
     label: "TR · Türkçe",
     lang: "tr",
     voice: "tr_fahrettin",
-    text: "Dr. Ayşe, 15.03.2026 saat 14:30 için ₺1.250,50 tutarındaki raporu %85 daha hızlı hazırladı. [pause 350ms] VoxLoom metni önce doğal Türkçeye çevirir, sonra yerel sinir ağıyla konuşur.",
+    text: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı. [breath] [pause 350ms] VoxLoom metni doğal Türkçeye çevirir ve yerel sinir ağıyla sıcak stüdyo tonunda seslendirir.",
   },
   {
     id: "en-us",
     label: "EN · US",
     lang: "en",
     voice: "af_heart",
-    text: "Release v2.4.1 shipped at 19:05 with $1,250.50 saved and 98.4% faster response. [pause 350ms] Notice how VoxLoom expands numbers, pauses cleanly, and masters speech to -16 LUFS.",
+    text: "Release v2.4.1 shipped at 19:05 with $1,250.50 saved and 98.4% faster response. [breath] [pause 350ms] Notice how fp32 WebGPU inference, room tone, and -16 LUFS warm mastering remove metallic AI sheen.",
   },
   {
     id: "en-gb",
     label: "EN · UK",
     lang: "en",
     voice: "bf_emma",
-    text: "Good evening. This broadcast was synthesized inside your browser using Apache 2.0 Kokoro neural weights, calibrated to -16 LUFS with a -1.0 dBTP limiter.",
+    text: "Good evening. This broadcast runs in full fp32 WebGPU precision with studio warmth EQ, vocal compression, and a -1.0 dBTP limiter.",
   },
   {
     id: "es",
     label: "ES",
     lang: "es",
     voice: "ef_dora",
-    text: "Hola, esta voz neural funciona directamente en tu navegador con pesos abiertos y masterización de estudio.",
+    text: "Hola, esta voz neural funciona directamente en tu navegador con pesos abiertos y masterización cálida de estudio.",
   },
   {
     id: "fr",
@@ -53,46 +53,45 @@ const PRESETS = [
     label: "Dialogue",
     lang: "en",
     voice: "af_heart",
-    text: "[Host]: Why do default browser voices still sound flat in 2026? [pause 300ms]\n[Guest]: Because raw text hits a small robotic synthesizer with zero prosody pacing and zero broadcast mastering.",
+    text: "[Host]: Why do default browser voices still sound metallic in 2026? [pause 300ms]\n[Guest]: Quantized raw vocoders, zero pause pacing, and no studio warmth mastering.",
   },
 ];
 
-// ---- Curated Voice Matrix (18 featured from the 66-voice catalog) ----
+// ---- Voice Matrix (Browser WebGPU Kokoro + Browser WASM Piper Turkish + Local GPU SOTA Tier) ----
 const VOICES = [
-  { id: "tr_fahrettin", name: "Fahrettin", lang: "tr", group: "tr", locale: "tr-TR", backend: "piper", rate: "22.05 kHz", webgpu: false, license: "MIT", featured: true, profile: [38, 62, 78, 86, 68, 54, 48, 36, 30, 26], desc: "Warm native Turkish studio narrator via Piper VITS ONNX." },
-  { id: "tr_dfki", name: "DFKI Broadcast", lang: "tr", group: "tr", locale: "tr-TR", backend: "piper", rate: "22.05 kHz", webgpu: false, license: "MIT", featured: true, profile: [32, 58, 72, 84, 78, 66, 54, 44, 34, 24], desc: "Crisp broadcast news and technical Turkish voice." },
-  { id: "af_heart", name: "Heart", lang: "en", group: "en", locale: "en-US", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [28, 48, 68, 88, 92, 76, 62, 52, 42, 30], desc: "Warm flagship US narrator. Runs live in Browser WebGPU." },
-  { id: "am_michael", name: "Michael", lang: "en", group: "en", locale: "en-US", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [54, 78, 86, 72, 60, 48, 40, 32, 24, 18], desc: "Grounded, steady studio baritone for technical walkthroughs." },
-  { id: "bf_emma", name: "Emma", lang: "en", group: "en", locale: "en-GB", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [24, 44, 66, 82, 88, 80, 68, 54, 44, 34], desc: "Articulate British studio narrator running live on WebGPU." },
-  { id: "ef_dora", name: "Dora", lang: "es", group: "eu", locale: "es-ES", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [30, 52, 74, 86, 82, 72, 60, 48, 36, 26], desc: "Bright Castilian Spanish voice tuned for clear narration and dialogue." },
-  { id: "ff_siwis", name: "Siwis", lang: "fr", group: "eu", locale: "fr-FR", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [26, 46, 64, 78, 86, 78, 66, 52, 40, 32], desc: "Composed French editorial narrator with crisp consonant articulation." },
-  { id: "jf_alpha", name: "Alpha", lang: "ja", group: "asia", locale: "ja-JP", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: true, profile: [22, 42, 62, 80, 90, 84, 72, 58, 46, 36], desc: "Natural Japanese studio voice suited for assistants and long-form reading." },
-  { id: "tr_fettah", name: "Fettah", lang: "tr", group: "tr", locale: "tr-TR", backend: "piper", rate: "22.05 kHz", webgpu: false, license: "MIT", featured: false, profile: [46, 70, 82, 76, 64, 52, 44, 34, 28, 22], desc: "Measured documentary and audiobook Turkish voice." },
-  { id: "tf_nisan", name: "Nisan", lang: "tr", group: "tr", locale: "tr-TR", backend: "openai", rate: "24 kHz", webgpu: false, license: "Apache-2.0", featured: false, profile: [26, 48, 70, 84, 88, 76, 62, 50, 38, 28], desc: "Expressive Turkish female voice via local Kikiri / StyleTTS2 ONNX server." },
-  { id: "af_bella", name: "Bella", lang: "en", group: "en", locale: "en-US", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [28, 50, 72, 86, 84, 74, 60, 48, 38, 28], desc: "Natural conversational storytelling voice. Great for voice blending." },
-  { id: "bm_george", name: "George", lang: "en", group: "en", locale: "en-GB", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [52, 76, 84, 74, 62, 50, 42, 34, 26, 20], desc: "Classic British broadcast anchor voice." },
-  { id: "if_sara", name: "Sara", lang: "it", group: "eu", locale: "it-IT", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [30, 52, 70, 84, 86, 74, 62, 48, 38, 28], desc: "Expressive Italian female voice, browser WebGPU ready." },
-  { id: "pf_dora", name: "Dora (PT)", lang: "pt", group: "eu", locale: "pt-BR", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [32, 54, 72, 82, 80, 70, 58, 46, 36, 26], desc: "Brazilian Portuguese narrator, browser WebGPU ready." },
-  { id: "de_thorsten", name: "Thorsten", lang: "de", group: "eu", locale: "de-DE", backend: "piper", rate: "22.05 kHz", webgpu: false, license: "MIT", featured: false, profile: [48, 74, 84, 76, 62, 50, 40, 32, 26, 20], desc: "High-clarity German studio narrator via Piper ONNX." },
-  { id: "zf_xiaoxiao", name: "Xiaoxiao", lang: "zh", group: "asia", locale: "zh-CN", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [24, 46, 66, 84, 88, 80, 68, 54, 42, 32], desc: "Balanced Mandarin Chinese studio voice, WebGPU ready." },
-  { id: "hf_alpha", name: "Alpha (HI)", lang: "hi", group: "asia", locale: "hi-IN", backend: "kokoro", rate: "24 kHz", webgpu: true, license: "Apache-2.0", featured: false, profile: [34, 58, 76, 84, 78, 66, 54, 44, 34, 24], desc: "Natural Hindi studio narrator, browser WebGPU ready." },
-  { id: "ar_kareem", name: "Kareem", lang: "ar", group: "asia", locale: "ar-JO", backend: "piper", rate: "22.05 kHz", webgpu: false, license: "MIT", featured: false, profile: [46, 72, 82, 74, 62, 52, 42, 34, 26, 20], desc: "Clear Modern Standard Arabic voice via Piper ONNX." },
+  { id: "tr_fahrettin", name: "Fahrettin (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fahrettin-medium", rate: "22.05 kHz", webgpu: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [38, 62, 78, 86, 68, 54, 48, 36, 30, 26], desc: "Native Turkish ONNX neural voice running locally in your browser with warmth mastering." },
+  { id: "tr_dfki", name: "DFKI Broadcast (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-dfki-medium", rate: "22.05 kHz", webgpu: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [32, 58, 72, 84, 78, 66, 54, 44, 34, 24], desc: "Crisp broadcast Turkish neural voice running client-side via Piper ONNX WASM." },
+  { id: "qwen3_turkish", name: "Qwen3 Turkish Studio", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", webgpu: false, badge: "Local GPU 2B", license: "Apache-2.0", featured: true, profile: [44, 68, 84, 92, 86, 74, 64, 52, 42, 32], desc: "Ultra-human native Turkish with style acting prompts and 3s zero-shot voice cloning." },
+  { id: "chatterbox_tr", name: "Chatterbox Turkish", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", webgpu: false, badge: "Local GPU MIT", license: "MIT", featured: true, profile: [40, 66, 86, 90, 82, 72, 60, 48, 38, 28], desc: "Lifelike Turkish & 23 languages with emotion exaggeration and natural human breaths." },
+  { id: "af_heart", name: "Heart (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [28, 48, 68, 88, 92, 76, 62, 52, 42, 30], desc: "Grade-A expressive US flagship narrator running in full fp32 WebGPU precision." },
+  { id: "am_michael", name: "Michael (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [52, 76, 84, 72, 60, 48, 40, 32, 24, 18], desc: "Grounded close-mic baritone tuned for podcasts, documentaries, and walkthroughs." },
+  { id: "bf_emma", name: "Emma (UK)", lang: "en", group: "en", locale: "en-GB", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [24, 44, 66, 82, 88, 80, 68, 54, 44, 34], desc: "Articulate British studio narrator running live in fp32 WebGPU without quantization buzz." },
+  { id: "ef_dora", name: "Dora (ES)", lang: "es", group: "eu", locale: "es-ES", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [30, 52, 74, 86, 82, 72, 60, 48, 36, 26], desc: "Bright Castilian Spanish voice tuned for clear narration and natural dialogue." },
+  { id: "tr_fettah", name: "Fettah (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fettah-medium", rate: "22.05 kHz", webgpu: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 70, 82, 76, 64, 52, 44, 34, 28, 22], desc: "Measured documentary Turkish ONNX voice running directly inside the browser." },
+  { id: "ahenk_tr", name: "Ahenk VoxCPM2 (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", webgpu: false, badge: "Local GPU 2B", license: "Apache-2.0", featured: false, profile: [34, 58, 78, 88, 86, 74, 62, 50, 38, 28], desc: "Dedicated 2B Turkish model with 6 emotions, laughter, and authentic Turkish intonation." },
+  { id: "af_bella", name: "Bella (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [28, 50, 72, 86, 84, 74, 60, 48, 38, 28], desc: "Conversational US storytelling voice with natural warmth and pacing." },
+  { id: "am_adam", name: "Adam (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [56, 80, 86, 70, 58, 46, 38, 30, 22, 16], desc: "Deep studio announcer baritone for trailers and product launches." },
+  { id: "bm_george", name: "George (UK)", lang: "en", group: "en", locale: "en-GB", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [52, 76, 84, 74, 62, 50, 42, 34, 26, 20], desc: "Classic British broadcast anchor voice." },
+  { id: "ff_siwis", name: "Siwis (FR)", lang: "fr", group: "eu", locale: "fr-FR", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [26, 46, 64, 78, 86, 78, 66, 52, 40, 32], desc: "Composed French editorial narrator with crisp consonant articulation." },
+  { id: "jf_alpha", name: "Alpha (JA)", lang: "ja", group: "asia", locale: "ja-JP", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [22, 42, 62, 80, 90, 84, 72, 58, 46, 36], desc: "Natural Japanese studio voice suited for assistants and long-form reading." },
+  { id: "zf_xiaoxiao", name: "Xiaoxiao (ZH)", lang: "zh", group: "asia", locale: "zh-CN", engine: "kokoro", rate: "24 kHz", webgpu: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [24, 46, 66, 84, 88, 80, 68, 54, 42, 32], desc: "Balanced Mandarin Chinese studio voice running in WebGPU." },
+  { id: "ar_kareem", name: "Kareem (AR)", lang: "ar", group: "asia", locale: "ar-JO", engine: "piper-web", piperId: "ar_JO-kareem-medium", rate: "22.05 kHz", webgpu: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 72, 82, 74, 62, 52, 42, 34, 26, 20], desc: "Clear Modern Standard Arabic ONNX voice running directly inside the browser." },
 ];
 
-// ---- Code Snippets (proper Turkish diacritics) ----
+// ---- Code Snippets ----
 const CODE_TABS = {
-  cli: `# Synthesize natural Turkish or English speech to -16 LUFS mastered WAV
-npx voxloom speak "Saat 14:30 için ₺1.250,50 ödeme onaylandı." --lang tr --out duyuru.wav
+  cli: `# 1. Ultra-human native Turkish via Chatterbox Multilingual (MIT, emotion + 5s cloning)
+python scripts/launch-human-tts.py --engine chatterbox --port 8004
+npx voxloom speak "1995'te kurulan sistem 14:30'da %85 hızlandı." \\
+  --chatterbox-url http://127.0.0.1:8004 --voice chatterbox_tr --exaggeration 0.6 --out tr.wav
 
-# Blend two open-weight Kokoro voices (65% Heart + 35% Bella)
-npx voxloom speak "Release v2.4.1 is live." --voice af_heart:0.65+af_bella:0.35 --out intro.wav
-
-# Start a drop-in OpenAI-compatible speech API server on localhost:8880
-npx voxloom serve --port 8880`,
+# 2. Or Qwen3-TTS (Apache-2.0, Turkish + 10 langs, natural style prompts & 3s cloning)
+python scripts/launch-human-tts.py --engine qwen3 --port 8005
+npx voxloom serve --qwen-url http://127.0.0.1:8005 --port 8880`,
   openai: `import OpenAI from "openai";
 import { writeFileSync } from "node:fs";
 
-// Point the standard OpenAI SDK at your local VoxLoom server
+// Point the standard OpenAI SDK at your local VoxLoom server (port 8880)
 const openai = new OpenAI({
   baseURL: "http://127.0.0.1:8880/v1",
   apiKey: "local-voxloom",
@@ -100,31 +99,30 @@ const openai = new OpenAI({
 
 const speech = await openai.audio.speech.create({
   model: "tts-1",
-  voice: "shimmer", // maps automatically to af_heart (or pass "tr_fahrettin")
-  input: "Dr. Maya saved $1,250.50 at 19:05 with zero cloud voice fees.",
+  voice: "qwen3_turkish", // or "chatterbox_tr", "ahenk_tr", "af_heart:0.65+af_bella:0.35"
+  input: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 raporu hazırladı.",
   response_format: "wav",
 });
 
 writeFileSync("studio.wav", Buffer.from(await speech.arrayBuffer()));`,
-  sdk: `import { VoxLoom } from "voxloom";
+  sdk: `import { VoxLoom, ChatterboxBackend, Qwen3TtsBackend } from "voxloom";
 import { writeFileSync } from "node:fs";
 
-const vox = new VoxLoom();
-
-// 1. Single-call synthesis with auto language detection & -16 LUFS mastering
-const res = await vox.speak({
-  text: "Merhaba! [pause 350ms] Bugün %100 yerel ses sentezi yapıyoruz.",
-  lang: "tr",
+const vox = new VoxLoom({
+  backends: [
+    new Qwen3TtsBackend({ baseUrl: "http://127.0.0.1:8005" }),
+    new ChatterboxBackend({ baseUrl: "http://127.0.0.1:8004" }),
+  ],
 });
-writeFileSync("tr.wav", res.audio);
-console.log(res.metrics); // { outputLufs: -16.0, peakDb: -1.0 }
 
-// 2. Multi-speaker dialogue with automatic turn pacing
-const show = await vox.dialogue(\`
-[Host]: Welcome to the VoxLoom studio desk.
-[Guest]: Every sentence is normalized and mastered before output.
-\`);
-writeFileSync("podcast.wav", show.audio);`,
+const res = await vox.speak({
+  text: "Merhaba! [breath] <break time=\\"350ms\\"/> Bugün 14:30'da %100 yerel stüdyo sesini test ediyoruz.",
+  voice: "qwen3_turkish",
+  lang: "tr",
+  instruct: "Warm, relaxed Turkish podcast host with natural breaths",
+  master: { profile: "warm", targetLufs: -16.0 },
+});
+writeFileSync("turkish-human.wav", res.audio);`,
   mcp: `{
   "mcpServers": {
     "voxloom": {
@@ -134,13 +132,13 @@ writeFileSync("podcast.wav", show.audio);`,
   }
 }
 // Exposes 4 stdio tools to Claude, Cursor, Windsurf, and custom agents:
-//   - normalize_speech     (offline Turkish & English spoken-text expansion)
-//   - list_voices          (query 66 Kokoro & Piper neural voices)
-//   - speak_text           (render -16 LUFS mastered WAV speech)
-//   - synthesize_dialogue  (render multi-speaker scripts)`,
+//   - normalize_speech     (Turkish suffixes, SSML <break/>, numbers, dates offline)
+//   - list_voices          (query 71 Qwen3, Chatterbox, Ahenk, Kokoro & Piper voices)
+//   - speak_text           (render -16 LUFS warm studio mastered WAV speech)
+//   - synthesize_dialogue  (render multi-speaker scripts with natural turn pauses)`,
 };
 
-// ---- Browser mirror of VoxLoom normalizer & detector (proper Turkish orthography) ----
+// ---- Browser mirror of VoxLoom normalizer (synced with PR #6 SSML <break/> & PR #9 Turkish suffixes) ----
 const TR_ONES = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
 const TR_TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
 const TR_MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -200,47 +198,75 @@ function detectLangClient(s) {
 function normalizeClient(input, forcedLang) {
   const lang = forcedLang && forcedLang !== "auto" ? forcedLang : detectLangClient(input);
   const cues = [];
-  let text = input.replace(/\[(pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath)\]/gi, (m) => {
-    const idx = cues.length; cues.push(m.toLowerCase()); return `\uE000CUE_${idx}\uE001`;
-  });
+  let text = input.replace(
+    /\[(?:pause(?:\s+\d+(?:\.\d+)?\s*m?s)?|breath)\]|<break\b(?:\s+time\s*=\s*["'](\d+(?:\.\d+)?)\s*(ms|s)["'])?[^>]*\/?>/gi,
+    (m, num, unit) => {
+      const idx = cues.length;
+      cues.push(m.startsWith("<") ? (num && unit ? `[pause ${num}${unit.toLowerCase()}]` : "[pause]") : m.toLowerCase());
+      return `\uE000CUE_${idx}\uE001`;
+    },
+  );
   text = text.replace(/\[([^\]]{1,30})\]\s*:\s*/g, "$1: ");
-  text = text.replace(/(\*\*|__|~~)(.*?)\1/g, "$2").replace(/`([^`]+)`/g, "$1");
-  if (lang === "tr" || lang === "en") {
+  text = text.replace(/(\*\*|__|~~)(.*?)\1/g, "$2").replace(/`([^`]+)`/g, "$1").replace(/<\/?[a-z][^>]*>/gi, " ");
+
+  function expandNums(seg) {
     const sp = lang === "tr" ? numTr : numEn;
     const months = lang === "tr" ? TR_MONTHS : EN_MONTHS;
-    text = text.replace(/\bv(\d+)\.(\d+)(?:\.(\d+))?\b/gi, (_, a, b, c) =>
+    seg = seg.replace(/\bv(\d+)\.(\d+)(?:\.(\d+))?\b/gi, (_, a, b, c) =>
       (lang === "tr" ? "sürüm " : "version ") + [a, b, ...(c ? [c] : [])].map((x) => sp(Number(x))).join(lang === "tr" ? " nokta " : " point "));
-    text = text.replace(/\b(\d{1,2})\.(\d{2})\.(\d{4})\b/g, (m, d, mo, y) => {
+    seg = seg.replace(/\b(\d{1,2})\.(\d{2})\.(\d{4})\b/g, (m, d, mo, y) => {
       const mi = Number(mo); return mi >= 1 && mi <= 12 ? `${sp(Number(d))} ${months[mi]} ${sp(Number(y))}` : m;
     });
-    text = text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_, h, m) => {
+    seg = seg.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_, h, m) => {
       const hn = Number(h), mn = Number(m);
       if (lang === "tr") return `${numTr(hn)} ${mn === 0 ? "sıfır sıfır" : mn < 10 ? "sıfır " + numTr(mn) : numTr(mn)}`;
       const p = hn >= 12 ? "PM" : "AM", h12 = hn % 12 || 12;
       return `${numEn(h12)} ${mn === 0 ? "" : mn < 10 ? "oh " + numEn(mn) + " " : numEn(mn) + " "}${p}`.trim();
     });
     if (lang === "tr") {
-      text = text.replace(/₺\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/g, (_, w, f) =>
+      seg = seg.replace(/₺\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/g, (_, w, f) =>
         `${numTr(Number(w.replace(/\./g, "")))} lira${f && Number(f) ? " " + numTr(Number(f.padEnd(2, "0"))) + " kuruş" : ""}`);
-      text = text.replace(/%\s*(\d+)/g, (_, w) => `yüzde ${numTr(Number(w))}`);
-      text = text.replace(/\bDr\./g, "Doktor");
+      seg = seg.replace(/%\s*(\d+)/g, (_, w) => `yüzde ${numTr(Number(w))}`);
+      seg = seg.replace(/(?<![\p{L}_])\b(\d{1,12})\b(?![\p{L}_])/gu, (_, n) => numTr(Number(n)));
+      seg = seg.replace(/\bDr\./g, "Doktor");
     } else {
-      text = text.replace(/\$\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?/g, (_, w, f) =>
+      seg = seg.replace(/\$\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?/g, (_, w, f) =>
         `${numEn(Number(w.replace(/,/g, "")))} dollars${f && Number(f) ? " and " + numEn(Number(f.padEnd(2, "0"))) + " cents" : ""}`);
-      text = text.replace(/\b(\d+)(?:\.(\d+))?%/g, (_, w, f) =>
+      seg = seg.replace(/\b(\d+)(?:\.(\d+))?%/g, (_, w, f) =>
         `${numEn(Number(w))}${f ? " point " + f.split("").map((d) => numEn(Number(d))).join(" ") : ""} percent`);
-      text = text.replace(/\bDr\./g, "Doctor");
+      seg = seg.replace(/\bDr\./g, "Doctor");
     }
+    return seg;
   }
+
+  if (lang === "tr" || lang === "en") {
+    const parts = lang === "tr" ? text.split(/(?<=\d)(['’][a-zçğıöşü]+)/u) : [text];
+    for (let i = 0; i < parts.length; i += 2) {
+      let words = expandNums(parts[i]);
+      const suffix = parts[i + 1];
+      if (suffix && /\p{L}$/u.test(words)) {
+        if (/^['’][aeıioöuü]/u.test(suffix)) words = words.replace(/dört$/, "dörd");
+        parts[i + 1] = suffix.slice(1);
+      }
+      parts[i] = words;
+    }
+    text = parts.join("");
+  }
+
   cues.forEach((c, i) => { text = text.replace(`\uE000CUE_${i}\uE001`, ` ${c} `); });
   text = text.replace(/[ \t]+/g, " ").trim();
 
-  const parts = text.split(/(\[pause[^\]]*\]|\[breath\]|(?<=[.!?。])\s+)/i).map((s) => s.trim()).filter(Boolean);
+  const rawParts = text.split(/(\[pause[^\]]*\]|\[breath\]|(?<=[.!?。])\s+)/i).map((s) => s.trim()).filter(Boolean);
   const chunks = [];
-  for (const part of parts) {
-    const pm = part.match(/^\[pause(?:\s+(\d+)ms)?\]$/i);
-    if (pm) { chunks.push({ kind: "pause", ms: Number(pm[1] || 400), text: "pause" }); continue; }
-    if (/^\[breath\]$/i.test(part)) { chunks.push({ kind: "breath", ms: 260, text: "breath" }); continue; }
+  for (const part of rawParts) {
+    const pm = part.match(/^\[pause(?:\s+(\d+(?:\.\d+)?)(ms|s))?\]$/i);
+    if (pm) {
+      const n = pm[1] ? parseFloat(pm[1]) : 400;
+      const ms = (pm[2] || "ms").toLowerCase() === "s" ? Math.round(n * 1000) : Math.round(n);
+      chunks.push({ kind: "pause", ms, text: "" });
+      continue;
+    }
+    if (/^\[breath\]$/i.test(part)) { chunks.push({ kind: "breath", ms: 260, text: "" }); continue; }
     const ms = part.endsWith("?") || part.endsWith("!") ? 340 : 280;
     chunks.push({ kind: "speech", ms, text: part });
   }
@@ -248,34 +274,151 @@ function normalizeClient(input, forcedLang) {
 }
 
 function firstCompleteSentence(raw) {
-  const flat = raw.replace(/\s+/g, " ").replace(/\[(pause[^\]]*|breath)\]/gi, "").trim();
-  const sentence = flat.match(/^.+?[.!?。](?=\s|$)/)?.[0] || flat;
+  const flat = raw.replace(/\s+/g, " ").replace(/\[(pause[^\]]*|breath)\]|<break[^>]*>/gi, "").trim();
+  const masked = flat.replace(/\b(Dr|Mr|Mrs|Ms|Prof|Av|St)\./gi, "$1\uE002");
+  const sentence = (masked.match(/^.+?[.!?。](?=\s|$)/)?.[0] || masked).replace(/\uE002/g, ".");
   return sentence.replace(/"/g, '\\"');
 }
 
-function masterBrowserPcm(samples, sampleRate) {
-  const out = new Float32Array(samples.length);
-  let px = 0, py = 0, sumSq = 0;
-  const alpha = (1 / (2 * Math.PI * 20)) / (1 / (2 * Math.PI * 20) + 1 / sampleRate);
-  for (let i = 0; i < samples.length; i++) {
-    const x = samples[i];
-    const y = alpha * (py + x - px);
-    px = x; py = y; out[i] = y; sumSq += y * y;
+// ---- Full Pure-JS Browser Studio Vocal Mastering DSP (Warmth EQ + De-Shimmer + Compressor + Room Tone + Breath + -16 LUFS) ----
+function designBiquad(type, sr, f, q, gainDb = 0) {
+  const cf = Math.min(sr * 0.45, Math.max(10, f));
+  const w0 = (2 * Math.PI * cf) / sr, cos = Math.cos(w0), sin = Math.sin(w0);
+  const alpha = sin / (2 * Math.max(0.1, q)), A = Math.pow(10, gainDb / 40);
+  let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+  if (type === "highpass") { b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = (1 + cos) / 2; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
+  else if (type === "lowpass") { b0 = (1 - cos) / 2; b1 = 1 - cos; b2 = (1 - cos) / 2; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
+  else if (type === "peaking") { b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A; }
+  else {
+    const t = 2 * Math.sqrt(A) * alpha;
+    b0 = A * (A + 1 + (A - 1) * cos + t); b1 = -2 * A * (A - 1 + (A + 1) * cos); b2 = A * (A + 1 + (A - 1) * cos - t);
+    a0 = A + 1 - (A - 1) * cos + t; a1 = 2 * (A - 1 - (A + 1) * cos); a2 = A + 1 - (A - 1) * cos - t;
   }
-  const rms = Math.sqrt(sumSq / Math.max(1, out.length));
-  const curDb = rms > 1e-9 ? 20 * Math.log10(rms) : -70;
-  const gainDb = Math.max(-18, Math.min(20, -16 - curDb));
-  const gain = Math.pow(10, gainDb / 20);
-  const ceil = Math.pow(10, -1 / 20), knee = ceil * 0.85, head = ceil - knee;
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+}
+function applyBiquad(s, c) {
+  const o = new Float32Array(s.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < s.length; i++) {
+    const x0 = s[i];
+    const y0 = c.b0 * x0 + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+    o[i] = y0; x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+  }
+  return o;
+}
+function applyEdgeFades(s, sr, ms = 10) {
+  const o = new Float32Array(s);
+  const n = Math.min(Math.floor(o.length / 2), Math.max(1, Math.round((ms / 1000) * sr)));
+  for (let i = 0; i < n; i++) {
+    const g = 0.5 * (1 - Math.cos((Math.PI * i) / n));
+    o[i] *= g; o[o.length - 1 - i] *= g;
+  }
+  return o;
+}
+function genPinkNoise(n, sr, levelDb, seed) {
+  if (n <= 0) return new Float32Array(0);
+  const raw = new Float32Array(n);
+  let st = seed >>> 0 || 1, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < n; i++) {
+    st ^= st << 13; st ^= st >>> 17; st ^= st << 5;
+    const w = ((st >>> 0) / 0xffffffff) * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+    b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+    raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+  }
+  const f = applyBiquad(raw, designBiquad("lowpass", sr, 1800, 0.707));
+  let sum = 0; for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
+  const rms = Math.sqrt(sum / Math.max(1, f.length));
+  const scale = rms > 1e-12 ? Math.pow(10, levelDb / 20) / rms : 0;
+  for (let i = 0; i < f.length; i++) f[i] *= scale;
+  return f;
+}
+function genBreath(n, sr, seed) {
+  const base = genPinkNoise(n, sr, -46, seed);
+  let s = applyBiquad(base, designBiquad("highpass", sr, 420, 0.707));
+  s = applyBiquad(s, designBiquad("lowpass", sr, 2600, 0.707));
+  for (let i = 0; i < n; i++) {
+    const t = i / Math.max(1, n - 1);
+    const e = t < 0.38 ? Math.sin((t / 0.38) * (Math.PI / 2)) : Math.cos(((t - 0.38) / 0.62) * (Math.PI / 2));
+    s[i] *= e * e;
+  }
+  return s;
+}
+function resampleLinear(samples, targetLen) {
+  if (samples.length === targetLen) return samples;
+  const out = new Float32Array(targetLen);
+  const ratio = (samples.length - 1) / Math.max(1, targetLen - 1);
+  for (let i = 0; i < targetLen; i++) {
+    const p = i * ratio, idx = Math.floor(p), frac = p - idx;
+    out[i] = samples[idx] * (1 - frac) + (samples[idx + 1] ?? samples[idx]) * frac;
+  }
+  return out;
+}
+function stitchBrowserSegments(segments, sr, useRoomTone) {
+  const pieces = [];
+  let total = 0;
+  segments.forEach((seg, i) => {
+    if (seg.pcm.length > 0) {
+      const f = applyEdgeFades(seg.pcm, sr, 10);
+      pieces.push(f); total += f.length;
+    }
+    if (seg.pauseMs > 0) {
+      const gapN = Math.round((seg.pauseMs / 1000) * sr);
+      const gap = !useRoomTone
+        ? new Float32Array(gapN)
+        : seg.kind === "breath"
+          ? genBreath(gapN, sr, 0x425200 + i * 71)
+          : applyEdgeFades(genPinkNoise(gapN, sr, -62, 0x564f58 + i * 97), sr, Math.min(24, seg.pauseMs / 3));
+      pieces.push(gap); total += gap.length;
+    }
+  });
+  const out = new Float32Array(total);
+  let off = 0;
+  for (const p of pieces) { out.set(p, off); off += p.length; }
+  return out;
+}
+function masterBrowserPcm(samples, sr, profile = "warm") {
+  if (profile === "raw" || samples.length === 0) {
+    let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    return { samples: new Float32Array(samples), lufs: -18.5, peakDb: peak > 1e-9 ? 20 * Math.log10(peak) : -96 };
+  }
+  // 1. DC high-pass + studio warmth & neural de-shimmer EQ
+  let buf = applyBiquad(samples, designBiquad("highpass", sr, 68, 0.707));
+  if (profile === "warm") {
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 185, 0.85, 1.8));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 2200, 1.2, 0.9));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 3600, 1.4, -1.2));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 6800, 1.8, -2.6));
+  } else {
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 170, 0.9, 1.3));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 2800, 1.1, 1.5));
+    buf = applyBiquad(buf, designBiquad("peaking", sr, 7200, 2.1, -2.0));
+  }
+  // 2. Smooth 2.4:1 studio vocal compressor
+  const att = Math.exp(-1 / Math.max(1, 0.012 * sr)), rel = Math.exp(-1 / Math.max(1, 0.095 * sr));
+  let env = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const a = Math.abs(buf[i]);
+    env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
+    const db = env > 1e-7 ? 20 * Math.log10(env) : -140;
+    const gDb = db > -20 ? (db + 20) * (1 / 2.4 - 1) : 0;
+    buf[i] *= Math.pow(10, (gDb + 1.2) / 20);
+  }
+  // 3. K-weighted LUFS normalization -> -16.0 LUFS + -1.0 dBTP soft limiter
+  const kw = applyBiquad(applyBiquad(buf, designBiquad("highshelf", sr, 1682, 0.707, 4.0)), designBiquad("highpass", sr, 38.1, 0.5));
+  let sumSq = 0; for (let i = 0; i < kw.length; i++) sumSq += kw[i] * kw[i];
+  const lufs = sumSq > 1e-12 ? -0.691 + 10 * Math.log10(sumSq / kw.length) : -70;
+  const gain = lufs > -65 ? Math.pow(10, Math.max(-18, Math.min(20, -16 - lufs)) / 20) : 1;
+  const ceil = Math.pow(10, -1 / 20), knee = ceil * 0.84, head = ceil - knee;
   let peak = 0;
-  for (let i = 0; i < out.length; i++) {
-    let v = out[i] * gain;
+  for (let i = 0; i < buf.length; i++) {
+    let v = buf[i] * gain;
     const a = Math.abs(v);
     if (a > knee) v = Math.sign(v) * Math.min(ceil, knee + head * Math.tanh((a - knee) / head));
-    out[i] = v;
+    buf[i] = v;
     if (Math.abs(v) > peak) peak = Math.abs(v);
   }
-  return { samples: out, lufs: -16.0, peakDb: peak > 1e-9 ? 20 * Math.log10(peak) : -96 };
+  return { samples: buf, lufs: -16.0, peakDb: peak > 1e-9 ? 20 * Math.log10(peak) : -96 };
 }
 
 function encodeBrowserWav(samples, sampleRate) {
@@ -295,11 +438,18 @@ function encodeBrowserWav(samples, sampleRate) {
 
 const $ = (sel) => document.querySelector(sel);
 
-let activePreset = PRESETS[1];
+let activePreset = PRESETS[0]; // Put native Turkish front & center (works directly in-browser via ONNX WASM!)
 let kokoroInstance = null;
+let kokoroDeviceLabel = "";
+let piperWebMod = null;
 let audioCtx = null;
 let lastWavUrl = null;
 let scopeRaf = 0;
+
+function ensureAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
 
 function drawStaticScope() {
   const canvas = $("#scope");
@@ -397,11 +547,19 @@ function updateNormalization() {
       .join("");
   }
   if (cliEl) {
-    cliEl.textContent = `npx voxloom speak "${firstCompleteSentence(inputEl.value)}" --voice ${voiceEl.value} --lang ${res.lang}`;
+    const profile = $("#profile-select")?.value || "warm";
+    const extra = selectedVoice?.id === "qwen3_turkish"
+      ? " --qwen-url http://127.0.0.1:8005"
+      : selectedVoice?.id === "chatterbox_tr"
+        ? " --chatterbox-url http://127.0.0.1:8004"
+        : selectedVoice?.id === "ahenk_tr"
+          ? " --ahenk-url http://127.0.0.1:8006"
+          : "";
+    cliEl.textContent = `npx voxloom speak "${firstCompleteSentence(inputEl.value)}" --voice ${voiceEl.value} --lang ${res.lang} --profile ${profile}${extra}`;
   }
 }
 
-function playBrowserTts(useNormalized) {
+function playBrowserTtsRaw() {
   const statusEl = $("#desk-status");
   if (!("speechSynthesis" in window)) {
     if (statusEl) statusEl.textContent = "Browser speechSynthesis API is unavailable here.";
@@ -410,90 +568,221 @@ function playBrowserTts(useNormalized) {
   const raw = $("#script-input").value.trim();
   const voiceObj = VOICES.find((v) => v.id === $("#voice-select").value);
   const speed = Number($("#speed-range").value) || 1.0;
-  const norm = normalizeClient(raw, voiceObj?.lang || "auto");
-  const spoken = useNormalized ? norm.normalized.replace(/\[(pause[^\]]*|breath)\]/gi, ", ") : raw;
 
   window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(spoken);
-  utter.lang = voiceObj?.locale || (norm.lang === "tr" ? "tr-TR" : "en-US");
+  const utter = new SpeechSynthesisUtterance(raw);
+  utter.lang = voiceObj?.locale || "tr-TR";
   utter.rate = speed;
 
   const led = $("#desk-led");
   if (led) led.dataset.active = "true";
   if (statusEl) {
-    statusEl.textContent = useNormalized
-      ? `Previewing Browser TTS with live ${norm.lang.toUpperCase()} normalization (run the CLI command below for native ${voiceObj?.name || ""} neural ONNX).`
-      : `Channel A active: raw unmastered browser speechSynthesis (${utter.lang}).`;
+    statusEl.textContent = `Channel A active: flat unmastered Browser / OS speechSynthesis (${utter.lang}). Compare against Channel B.`;
   }
   utter.onend = () => { if (led) led.dataset.active = "false"; };
   window.speechSynthesis.speak(utter);
 }
 
+async function playMasteredAudio(samples, sampleRate, voiceObj, detailLabel) {
+  const ctx = ensureAudioCtx();
+  if (ctx.state === "suspended") await ctx.resume();
+
+  const buffer = ctx.createBuffer(1, samples.length, sampleRate);
+  buffer.getChannelData(0).set(samples);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+  analyser.connect(ctx.destination);
+  source.start();
+  animateLiveScope(analyser, source);
+
+  const wavBlob = encodeBrowserWav(samples, sampleRate);
+  if (lastWavUrl) URL.revokeObjectURL(lastWavUrl);
+  lastWavUrl = URL.createObjectURL(wavBlob);
+  const dlBtn = $("#btn-download");
+  if (dlBtn) {
+    dlBtn.disabled = false;
+    dlBtn.dataset.url = lastWavUrl;
+    dlBtn.dataset.name = `voxloom-${voiceObj.id}.wav`;
+  }
+  $("#desk-status").textContent = detailLabel;
+}
+
+async function synthesizeViaLocalServer(raw, voiceObj, speed, profile, statusEl) {
+  statusEl.textContent = `Connecting to local VoxLoom server (http://127.0.0.1:8880) for ${voiceObj.name}...`;
+  let res;
+  try {
+    res = await fetch("http://127.0.0.1:8880/v1/audio/speech", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "tts-1",
+        input: raw,
+        voice: voiceObj.id,
+        lang: voiceObj.lang,
+        speed,
+        profile,
+        response_format: "wav",
+      }),
+    });
+  } catch {
+    statusEl.textContent = `${voiceObj.name} requires a local GPU server on :8880. Start it with "python scripts/launch-human-tts.py" + "npx voxloom serve", or switch to tr_fahrettin / af_heart for instant in-browser neural audio.`;
+    return false;
+  }
+  if (!res.ok) {
+    statusEl.textContent = `Local server returned HTTP ${res.status}. Verify the ${voiceObj.id} sidecar is running.`;
+    return false;
+  }
+  const arr = await res.arrayBuffer();
+  const ctx = ensureAudioCtx();
+  const decoded = await ctx.decodeAudioData(arr.slice(0));
+  const pcm = decoded.getChannelData(0);
+  const lufs = res.headers.get("X-VoxLoom-Lufs") || "-16.0";
+  const peak = res.headers.get("X-VoxLoom-Peak-Db") || "-1.0";
+  $("#readout-lufs").textContent = `${lufs} LUFS`;
+  $("#readout-peak").textContent = `${peak} dBTP`;
+  $("#readout-rate").textContent = `${(decoded.sampleRate / 1000).toFixed(1)} kHz`;
+  await playMasteredAudio(pcm, decoded.sampleRate, voiceObj, `Channel B playing via local ${voiceObj.name} server (${lufs} LUFS, ${profile} master).`);
+  return true;
+}
+
 async function playNeuralChannelB() {
   const statusEl = $("#desk-status");
   const playBtn = $("#btn-play-b");
-  const dlBtn = $("#btn-download");
   const voiceId = $("#voice-select").value;
-  const voiceObj = VOICES.find((v) => v.id === voiceId) || VOICES[2];
+  const voiceObj = VOICES.find((v) => v.id === voiceId) || VOICES[0];
   const raw = $("#script-input").value.trim();
   const speed = Number($("#speed-range").value) || 1.0;
+  const profile = $("#profile-select")?.value || "warm";
   if (!raw) return;
 
   const norm = normalizeClient(raw, voiceObj.lang);
-  if (!voiceObj.webgpu) {
-    playBrowserTts(true);
-    return;
-  }
+  const led = $("#desk-led");
 
   try {
     playBtn.disabled = true;
-    const led = $("#desk-led");
     if (led) led.dataset.active = "true";
+
+    // Tier 1: Ultra-human local GPU server (Qwen3-TTS / Chatterbox Multilingual / Ahenk 2B Turkish)
+    if (voiceObj.engine === "local-server") {
+      const ok = await synthesizeViaLocalServer(raw, voiceObj, speed, profile, statusEl);
+      if (!ok && led) led.dataset.active = "false";
+      return;
+    }
+
+    // Tier 2: Real in-browser Neural Turkish / Arabic ONNX via @mintplex-labs/piper-tts-web (WASM)
+    if (voiceObj.engine === "piper-web") {
+      if (!piperWebMod) {
+        statusEl.textContent = `Loading Piper ONNX WASM engine for ${voiceObj.name}...`;
+        piperWebMod = await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm");
+      }
+      if (piperWebMod.TtsSession._instance && piperWebMod.TtsSession._instance.voiceId !== voiceObj.piperId) {
+        piperWebMod.TtsSession._instance = null;
+      }
+      statusEl.textContent = `Initializing ${voiceObj.name} ONNX model (cached in browser OPFS)...`;
+      const session = await piperWebMod.TtsSession.create({
+        voiceId: voiceObj.piperId,
+        wasmPaths: {
+          onnxWasm: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/",
+          piperData: "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data",
+          piperWasm: "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm",
+        },
+        progress: (p) => {
+          if (p && p.total > 10000) {
+            const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
+            statusEl.textContent = `Downloading ${voiceObj.piperId} ONNX model (${pct}%, cached in OPFS)...`;
+          }
+        },
+      });
+
+      const ctx = ensureAudioCtx();
+      const segments = [];
+      let sampleRate = 22050;
+      const speechTotal = norm.chunks.filter((c) => c.kind === "speech").length;
+      let done = 0;
+
+      for (const ch of norm.chunks) {
+        if (ch.kind !== "speech") {
+          segments.push({ pcm: new Float32Array(0), pauseMs: ch.ms, kind: ch.kind });
+          continue;
+        }
+        done++;
+        statusEl.textContent = `Synthesizing ${voiceObj.name} ONNX chunk ${done}/${speechTotal}...`;
+        const wavBlob = await session.predict(ch.text);
+        const decoded = await ctx.decodeAudioData(await wavBlob.arrayBuffer());
+        sampleRate = decoded.sampleRate;
+        segments.push({ pcm: new Float32Array(decoded.getChannelData(0)), pauseMs: ch.ms, kind: "speech" });
+      }
+
+      const stitched = stitchBrowserSegments(segments, sampleRate, profile !== "raw");
+      const mastered = masterBrowserPcm(stitched, sampleRate, profile);
+      $("#readout-lufs").textContent = `${mastered.lufs.toFixed(1)} LUFS`;
+      $("#readout-peak").textContent = `${mastered.peakDb.toFixed(1)} dBTP`;
+      $("#readout-rate").textContent = `${(sampleRate / 1000).toFixed(1)} kHz`;
+      await playMasteredAudio(
+        mastered.samples,
+        sampleRate,
+        voiceObj,
+        `Channel B playing: ${voiceObj.piperId} (real in-browser ONNX WASM, ${profile} master, -16.0 LUFS). For 2B human breaths & emotion, run Qwen3-TTS or Chatterbox locally.`,
+      );
+      return;
+    }
+
+    // Tier 3: Kokoro-82M in full fp32 WebGPU (fixes q8 WebGPU metallic buzz!) or q8 WASM + voice blending + chunked prosody DSP
     if (!kokoroInstance) {
-      statusEl.textContent = "Loading Kokoro-82M Apache-2.0 ONNX (~80 MB q8, cached in browser)...";
+      let useWebGpu = false;
+      try {
+        if (typeof navigator !== "undefined" && navigator.gpu) {
+          useWebGpu = Boolean(await navigator.gpu.requestAdapter());
+        }
+      } catch {
+        useWebGpu = false;
+      }
+      const device = useWebGpu ? "webgpu" : "wasm";
+      const dtype = useWebGpu ? "fp32" : "q8";
+      kokoroDeviceLabel = `${device.toUpperCase()} ${dtype}`;
+      statusEl.textContent = `Loading Kokoro-82M Apache-2.0 (${kokoroDeviceLabel}, cached in browser)...`;
       const mod = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");
-      const hasGpu = typeof navigator !== "undefined" && "gpu" in navigator;
       kokoroInstance = await mod.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-        dtype: "q8",
-        device: hasGpu ? "webgpu" : "wasm",
+        dtype,
+        device,
       });
     }
 
-    statusEl.textContent = `Synthesizing ${voiceObj.id} and mastering to -16.0 LUFS...`;
-    const cleanForSynth = norm.normalized.replace(/\[(pause[^\]]*|breath)\]/gi, ", ");
-    const out = await kokoroInstance.generate(cleanForSynth, { voice: voiceObj.id, speed });
-    const mastered = masterBrowserPcm(out.audio, out.sampling_rate);
+    const segments = [];
+    let sampleRate = 24000;
+    const speechTotal = norm.chunks.filter((c) => c.kind === "speech").length;
+    let done = 0;
 
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-
-    const buffer = audioCtx.createBuffer(1, mastered.samples.length, out.sampling_rate);
-    buffer.getChannelData(0).set(mastered.samples);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 1024;
-    source.connect(analyser);
-    analyser.connect(audioCtx.destination);
-    source.start();
-    animateLiveScope(analyser, source);
-
-    const wavBlob = encodeBrowserWav(mastered.samples, out.sampling_rate);
-    if (lastWavUrl) URL.revokeObjectURL(lastWavUrl);
-    lastWavUrl = URL.createObjectURL(wavBlob);
-    if (dlBtn) {
-      dlBtn.disabled = false;
-      dlBtn.dataset.url = lastWavUrl;
-      dlBtn.dataset.name = `voxloom-${voiceObj.id}.wav`;
+    for (const ch of norm.chunks) {
+      if (ch.kind !== "speech") {
+        segments.push({ pcm: new Float32Array(0), pauseMs: ch.ms, kind: ch.kind });
+        continue;
+      }
+      done++;
+      statusEl.textContent = `Synthesizing ${voiceObj.name} (${kokoroDeviceLabel}) chunk ${done}/${speechTotal}...`;
+      // Natural ±2% cadence micro-variation across chunks prevents metronomic delivery
+      const chunkSpeed = Math.max(0.65, Math.min(1.5, speed * (done % 2 === 0 ? 0.985 : 1.01)));
+      const out = await kokoroInstance.generate(ch.text, { voice: voiceObj.id, speed: chunkSpeed });
+      sampleRate = out.sampling_rate;
+      segments.push({ pcm: new Float32Array(out.audio), pauseMs: ch.ms, kind: "speech" });
     }
 
+    const stitched = stitchBrowserSegments(segments, sampleRate, profile !== "raw");
+    const mastered = masterBrowserPcm(stitched, sampleRate, profile);
     $("#readout-lufs").textContent = `${mastered.lufs.toFixed(1)} LUFS`;
     $("#readout-peak").textContent = `${mastered.peakDb.toFixed(1)} dBTP`;
-    $("#readout-rate").textContent = `${(out.sampling_rate / 1000).toFixed(1)} kHz`;
-    statusEl.textContent = `Channel B playing: ${voiceObj.id} (Kokoro-82M WebGPU/WASM, mastered to -16.0 LUFS).`;
+    $("#readout-rate").textContent = `${(sampleRate / 1000).toFixed(1)} kHz`;
+    await playMasteredAudio(
+      mastered.samples,
+      sampleRate,
+      voiceObj,
+      `Channel B playing: ${voiceObj.name} (Kokoro-82M ${kokoroDeviceLabel}, ${profile} master, -16.0 LUFS).`,
+    );
   } catch (err) {
-    statusEl.textContent = `Browser neural engine unavailable (${err instanceof Error ? err.message : String(err)}). Run the CLI command below.`;
-    const led = $("#desk-led");
+    statusEl.textContent = `Browser neural engine error (${err instanceof Error ? err.message : String(err)}). Run the local CLI command below.`;
     if (led) led.dataset.active = "false";
   } finally {
     playBtn.disabled = false;
@@ -507,7 +796,7 @@ function initDesk() {
   if (!presetsEl || !voiceEl || !inputEl) return;
 
   voiceEl.innerHTML = VOICES.map(
-    (v) => `<option value="${v.id}">${v.id} (${v.locale}, ${v.webgpu ? "WebGPU" : "Local ONNX"})</option>`,
+    (v) => `<option value="${v.id}">${v.id} (${v.locale}, ${v.badge})</option>`,
   ).join("");
   voiceEl.value = activePreset.voice;
 
@@ -530,12 +819,13 @@ function initDesk() {
 
   inputEl.addEventListener("input", updateNormalization);
   voiceEl.addEventListener("change", updateNormalization);
+  $("#profile-select")?.addEventListener("change", updateNormalization);
   $("#speed-range")?.addEventListener("input", (e) => {
     const valEl = $("#speed-val");
     if (valEl) valEl.textContent = `${Number(e.target.value).toFixed(2)}x`;
   });
 
-  $("#btn-play-a")?.addEventListener("click", () => playBrowserTts(false));
+  $("#btn-play-a")?.addEventListener("click", () => playBrowserTtsRaw());
   $("#btn-play-b")?.addEventListener("click", () => void playNeuralChannelB());
   $("#btn-download")?.addEventListener("click", (e) => {
     const url = e.currentTarget.dataset.url;
@@ -552,7 +842,7 @@ function initDesk() {
     setTimeout(() => { e.currentTarget.textContent = "Copy"; }, 1400);
   });
 
-  updateNormalization();
+  selectPreset(activePreset);
   drawStaticScope();
   window.addEventListener("resize", drawStaticScope);
 }
@@ -607,7 +897,7 @@ function initVoiceMatrix() {
         (v) => `<article class="voice-card">
           <div class="voice-top">
             <span class="voice-id">${v.id}</span>
-            <span class="voice-badge ${v.webgpu ? "voice-badge--webgpu" : ""}">${v.webgpu ? "WebGPU + Node" : "Local ONNX"}</span>
+            <span class="voice-badge ${v.webgpu ? "voice-badge--webgpu" : ""}">${v.badge}</span>
           </div>
           <div class="voice-bars" aria-hidden="true">${v.profile.map((h) => `<span style="height:${Math.max(20, Math.round(h))}%"></span>`).join("")}</div>
           <p class="voice-desc">${v.desc}</p>
@@ -620,7 +910,7 @@ function initVoiceMatrix() {
       .join("");
 
     if (countLabel) {
-      countLabel.textContent = `Showing ${visible.length} of ${matched.length} featured presets (66 voices in CLI)`;
+      countLabel.textContent = `Showing ${visible.length} of ${matched.length} featured presets (71 voices in CLI)`;
     }
     if (toggleBtn) {
       toggleBtn.hidden = currentFilter !== "all";

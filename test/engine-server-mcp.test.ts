@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
 import { chunkSpeechText, createStreamingChunker } from "../src/chunker.js";
 import { runCli } from "../src/cli.js";
 import { parseDialogueScript } from "../src/dialogue.js";
-import { CustomBackend, OpenAICompatibleBackend, VoxLoom } from "../src/engine.js";
+import {
+  AhenkBackend,
+  ChatterboxBackend,
+  CustomBackend,
+  OpenAICompatibleBackend,
+  Qwen3TtsBackend,
+  VoxLoom,
+} from "../src/engine.js";
 import { createMcpHandler } from "../src/mcp.js";
 import { startVoxLoomServer } from "../src/server.js";
 import { listVoices, parseVoiceBlend, resolveVoice } from "../src/voices.js";
-import { decodeWav } from "../src/wav.js";
+import { decodeWav, encodeWav } from "../src/wav.js";
 
 function makeDeterministicBackend() {
   const calls: Array<{ text: string; voice: string; lang: string }> = [];
@@ -198,7 +207,7 @@ describe("VoxLoom engine, HTTP API server, MCP, and CLI", () => {
     let out = "";
     const code1 = await runCli(["--version"], { stdout: (s) => { out += s; } });
     assert.equal(code1, 0);
-    assert.match(out, /0\.1\.0/);
+    assert.match(out, /0\.2\.0/);
 
     let normOut = "";
     const code2 = await runCli(["normalize", "₺75", "ve", "%10", "--lang", "tr", "--json"], {
@@ -212,5 +221,49 @@ describe("VoxLoom engine, HTTP API server, MCP, and CLI", () => {
     const code3 = await runCli(["voices", "--lang", "tr"], { stdout: (s) => { voicesOut += s; } });
     assert.equal(code3, 0);
     assert.match(voicesOut, /tr_fahrettin/);
+  });
+
+  it("integrates ChatterboxBackend, Qwen3TtsBackend, and AhenkBackend HTTP contracts cleanly", async () => {
+    const sampleWav = encodeWav(new Float32Array(2400).fill(0.1), 24000);
+    const seen: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const mock = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+        seen.push({ url: req.url ?? "", body: parsed });
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "audio/wav");
+        res.end(Buffer.from(sampleWav));
+      });
+    });
+
+    await new Promise<void>((r) => mock.listen(0, "127.0.0.1", r));
+    const port = (mock.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    try {
+      const cbEngine = new VoxLoom({ backends: [new ChatterboxBackend({ baseUrl: base })] });
+      const r1 = await cbEngine.speak({ text: "Merhaba!", voice: "chatterbox_tr", lang: "tr", exaggeration: 0.7 });
+      assert.equal(r1.backend, "chatterbox");
+
+      const qEngine = new VoxLoom({ backends: [new Qwen3TtsBackend({ baseUrl: base })] });
+      const r2 = await qEngine.speak({ text: "Merhaba!", voice: "qwen3_turkish", lang: "tr", instruct: "Warm host" });
+      assert.equal(r2.backend, "qwen3");
+
+      const aEngine = new VoxLoom({ backends: [new AhenkBackend({ baseUrl: base })] });
+      const r3 = await aEngine.speak({ text: "Merhaba!", voice: "ahenk_tr", lang: "tr", emotion: "warm" });
+      assert.equal(r3.backend, "ahenk");
+
+      assert.equal(seen[0]?.url, "/tts");
+      assert.equal(seen[0]?.body["language_id"], "tr");
+      assert.equal(seen[0]?.body["exaggeration"], 0.7);
+      assert.equal(seen[1]?.url, "/v1/audio/speech");
+      assert.equal(seen[1]?.body["instruct"], "Warm host");
+      assert.equal(seen[2]?.url, "/speak");
+      assert.equal(seen[2]?.body["style"], "warm");
+    } finally {
+      await new Promise<void>((r) => mock.close(() => r()));
+    }
   });
 });

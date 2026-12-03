@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   applyEdgeFades,
+  applyVocalCompressor,
+  generateBreathEnvelope,
   generateRoomTone,
   masterAudio,
   measureLufs,
@@ -89,6 +91,27 @@ describe("DSP vocal mastering", () => {
     assert.equal(stitched.length, expectedSamples);
     assert.ok(Number.isFinite(measureLufs(stitched, sr)));
     assert.ok(measurePeakDb(stitched) < 0);
+  });
+
+  it("applies vocal compression, breath envelopes, and warm/raw mastering profiles cleanly", () => {
+    const sr = 24000;
+    const raw = synthVoiceLikeSignal(0.8, sr, 0.25);
+    const compressed = applyVocalCompressor(raw, sr);
+    assert.equal(compressed.length, raw.length);
+    assert.ok(Number.isFinite(measurePeakDb(compressed)));
+
+    const breath = generateBreathEnvelope(4800, sr, -46);
+    assert.equal(breath.length, 4800);
+    assert.ok(Math.abs(breath[0] ?? 0) < 1e-6);
+    assert.ok(Math.abs(breath[breath.length - 1] ?? 0) < 1e-6);
+    assert.ok(measurePeakDb(breath) < -25);
+
+    const warm = masterAudio(raw, sr, { profile: "warm" });
+    assert.ok(warm.metrics.outputLufs > -17.0 && warm.metrics.outputLufs < -15.0);
+    assert.ok(warm.metrics.peakDb <= -0.99);
+
+    const bypass = masterAudio(raw, sr, { profile: "raw" });
+    assert.equal(bypass.metrics.gainAppliedDb, 0);
   });
 });
 

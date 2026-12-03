@@ -21,7 +21,7 @@ Most "AI voice" failures happen *before* and *after* the neural model:
 
 1. **Raw symbols go straight to the model** (`₺1.250,50`, `14:30`, `%85`, `v2.4.1`, `Dr.`, Markdown links, URLs). VoxLoom normalizes raw text into natural spoken prose in Turkish and English while preserving explicit `[pause 350ms]` and `[breath]` cues.
 2. **Long sentences wobble or rush.** VoxLoom splits input at abbreviation-safe sentence and clause boundaries with calibrated punctuation pause timing (`145 ms` clauses, `300 ms` sentences, `540 ms` paragraphs) and includes `createStreamingChunker()` for token-by-token LLM streams.
-3. **Abrupt digital silence & erratic loudness.** Every chunk gets `8 ms` Hann raised-cosine edge fades, subtle `-62 dBFS` pink-filtered studio room tone during pauses, broadcast vocal EQ (`75 Hz` HPF, `2.8 kHz` presence, `7.2 kHz` de-esser), ITU-R BS.1770 K-weighted **`-16.0 LUFS`** normalization, and a **`-1.0 dBTP`** soft-knee peak limiter in pure TypeScript.
+3. **Abrupt digital silence, metallic AI shimmer & erratic loudness.** Every chunk gets `10 ms` Hann raised-cosine edge fades, subtle `-62 dBFS` pink-filtered studio room tone during pauses, shaped breath envelopes for `[breath]` cues, close-mic vocal warmth & vocoder de-shimmer EQ (`68 Hz` HPF, `185 Hz +1.8 dB` warmth, `2.2 kHz` clarity, `6.8 kHz -2.6 dB` de-shimmer), a smooth `2.4:1` RMS studio vocal compressor, ITU-R BS.1770 K-weighted **`-16.0 LUFS`** normalization, and a **`-1.0 dBTP`** soft-knee peak limiter in pure TypeScript.
 
 ---
 
@@ -33,7 +33,7 @@ Most "AI voice" failures happen *before* and *after* the neural model:
 # Inspect Turkish or English spoken-text normalization & prosody chunks (works offline, zero weights)
 npx voxloom normalize "Dr. Ayşe 15.03.2026 saat 14:30 için ₺1.250,50 ve %85 indirim tanımladı." --lang tr
 
-# List 65+ open-weight neural voices
+# List 71 open-weight neural voices
 npx voxloom voices
 npx voxloom voices --lang tr
 
@@ -97,26 +97,31 @@ const show = await vox.dialogue(
 writeFileSync("dialogue.wav", show.audio);
 ```
 
-### 4. Native Turkish & 35+ Languages (Piper VITS ONNX / Local GPU)
+### 4. Ultra-Human Native Turkish & 35+ Languages (2026 SOTA Open Weights)
 
-VoxLoom routes each voice to the best open-weight backend cleanly:
+VoxLoom separates spoken-text normalization and warm studio mastering from neural inference so you can run lightweight ONNX right in a browser OR connect 2026's indistinguishable-from-human 2B open-weight models locally:
 
-| Backend | Languages | Sample Rate | Runtime | License |
+| Backend | Languages & Realism Tier | Sample Rate | Runtime | License |
 |---|---|---|---|---|
-| **Kokoro-82M ONNX** (`kokoro-js`) | English (US/UK), Spanish, French, Italian, Portuguese, Japanese, Mandarin, Hindi (54 voices) | 24 kHz | Browser WebGPU/WASM & Node CPU | Apache-2.0 |
-| **Piper VITS ONNX** (`piper`) | **Turkish** (`tr_fahrettin`, `tr_dfki`, `tr_fettah`), German, Arabic, Russian, Polish, Dutch, Ukrainian, Swedish, Persian, Vietnamese, Greek (35+ languages) | 22.05 kHz | Local CPU (`VOXLOOM_PIPER_DIR`) | MIT |
-| **OpenAI-Compatible** (`--openai-url`) | Any model served by local **VoxCPM**, **Qwen3-TTS**, **Kikiri Turkish (`tf_nisan`)**, **Chatterbox**, or **Kokoro-FastAPI** | 24–48 kHz | Local GPU / HTTP | Upstream |
-| **CustomBackend** | Any async `(params) => { samples, sampleRate }` function | Any | In-process | Your choice |
+| **Qwen3-TTS** (`--qwen-url`) | **Ultra-Human Tier** — Native **Turkish** + 10 languages, natural-language style prompts (`--instruct`), 3-second zero-shot cloning | 24 kHz | Local GPU (`scripts/launch-human-tts.py --engine qwen3`) | Apache-2.0 |
+| **Chatterbox Multilingual** (`--chatterbox-url`) | **Ultra-Human Tier** — Native **Turkish** + 23 languages, emotion `--exaggeration`, natural breaths & 5s voice cloning | 24 kHz | Local GPU (`scripts/launch-human-tts.py --engine chatterbox`) | MIT |
+| **Ahenk VoxCPM2** (`--ahenk-url`) | **Ultra-Human Turkish** — Dedicated 2B Turkish model with 6 emotions, laughter, and authentic Turkish question intonation | 24 kHz | Local GPU / CPU (`Ahenk Cep`) | Apache-2.0 |
+| **Kokoro-82M ONNX** (`kokoro-js`) | **Instant WebGPU/CPU** — English (US/UK), Spanish, French, Italian, Portuguese, Japanese, Mandarin, Hindi (54 voices + blends, `fp32` WebGPU) | 24 kHz | Browser WebGPU/WASM & Node CPU | Apache-2.0 |
+| **Piper VITS ONNX** (`piper`) | **Instant Browser WASM / CPU** — **Turkish** (`tr_fahrettin`, `tr_dfki`, `tr_fettah`), German, Arabic, Russian, Polish, Dutch + 30 langs | 22.05 kHz | Browser WASM (`piper-tts-web`) & Local CPU | MIT |
 
-To run native Turkish locally with Piper:
-
-1. Install the `piper` CLI binary from [rhasspy/piper](https://github.com/rhasspy/piper).
-2. Download `tr_TR-fahrettin-medium.onnx` and `tr_TR-fahrettin-medium.onnx.json` from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) into `./models`.
-3. Synthesize:
+#### 1-Command Ultra-Human Turkish Launch (Chatterbox / Qwen3-TTS)
 
 ```bash
-export VOXLOOM_PIPER_DIR=./models
-npx voxloom speak "Merhaba! Saat 14:30 için ₺1.250,50 tutarındaki rapor %85 hızlandı." --lang tr --out tr.wav
+# Option A: Chatterbox Multilingual (MIT, native Turkish + emotion + 5s voice cloning)
+pip install fastapi uvicorn soundfile chatterbox-tts
+python scripts/launch-human-tts.py --engine chatterbox --port 8004
+npx voxloom serve --chatterbox-url http://127.0.0.1:8004 --port 8880
+
+# Option B: Qwen3-TTS (Apache-2.0, native Turkish + style acting prompts + 3s cloning)
+pip install fastapi uvicorn soundfile qwen-tts
+python scripts/launch-human-tts.py --engine qwen3 --port 8005
+npx voxloom speak "1995'te kurulan sistem 14:30'da %85 hızlandı." \
+  --qwen-url http://127.0.0.1:8005 --voice qwen3_turkish --instruct "Warm Turkish podcast host" --out tr.wav
 ```
 
 ### 5. MCP Server for AI Coding & Voice Agents

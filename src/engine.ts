@@ -92,30 +92,15 @@ export class KokoroBackend implements TtsBackend {
   }): Promise<AudioBufferData> {
     const tts = await this.load();
 
-    // If blended, synthesize components and time-align weighted sum
-    if (params.blend && params.blend.length > 1) {
-      const rendered = await Promise.all(
-        params.blend.map(async (c) => ({
-          weight: c.weight,
-          audio: await tts.generate(params.text, { voice: c.voiceId, speed: params.speed }),
-        })),
-      );
-      const sampleRate = rendered[0]?.audio.sampling_rate ?? 24000;
-      const maxLen = Math.max(...rendered.map((r) => r.audio.audio.length));
-      const mixed = new Float32Array(maxLen);
-      for (const item of rendered) {
-        const buf =
-          item.audio.audio.length === maxLen
-            ? item.audio.audio
-            : resamplePcm(item.audio.audio, item.audio.audio.length, maxLen);
-        for (let i = 0; i < maxLen; i++) {
-          mixed[i] = (mixed[i] ?? 0) + (buf[i] ?? 0) * item.weight;
-        }
-      }
-      return { samples: mixed, sampleRate };
-    }
+    // Note: kokoro-js public generate() takes a single voice ID rather than a 256-float style tensor.
+    // Summing two independently synthesized waveforms creates double-voice phasing/chorus, so pick the
+    // primary (highest-weight) voice cleanly here; servers that support latent style blending receive the full formula.
+    const primaryVoice =
+      params.blend && params.blend.length > 0
+        ? [...params.blend].sort((a, b) => b.weight - a.weight)[0]?.voiceId ?? params.voice
+        : params.voice;
 
-    const res = await tts.generate(params.text, { voice: params.voice, speed: params.speed });
+    const res = await tts.generate(params.text, { voice: primaryVoice, speed: params.speed });
     return { samples: new Float32Array(res.audio), sampleRate: res.sampling_rate };
   }
 }
@@ -280,6 +265,192 @@ export class OpenAICompatibleBackend implements TtsBackend {
   }
 }
 
+export interface ChatterboxBackendOptions {
+  /** Base URL of a local Chatterbox Multilingual server (e.g. `http://127.0.0.1:8004`). */
+  readonly baseUrl: string;
+  readonly apiKey?: string;
+  readonly defaultExaggeration?: number;
+  readonly defaultCfgWeight?: number;
+}
+
+/**
+ * Connects VoxLoom to Resemble AI's MIT-licensed Chatterbox Multilingual server
+ * (23 languages including native Turkish, emotion exaggeration, and 5s zero-shot voice cloning).
+ */
+export class ChatterboxBackend implements TtsBackend {
+  public readonly id: BackendId = "chatterbox";
+  public readonly label: string;
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly defaultExaggeration: number;
+  private readonly defaultCfgWeight: number;
+
+  public constructor(options: ChatterboxBackendOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.apiKey = options.apiKey;
+    this.defaultExaggeration = options.defaultExaggeration ?? 0.55;
+    this.defaultCfgWeight = options.defaultCfgWeight ?? 0.45;
+    this.label = `Chatterbox Multilingual (${this.baseUrl})`;
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("chatterbox_") || getVoice(voiceId)?.backend === "chatterbox";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+    exaggeration?: number;
+    cfgWeight?: number;
+    referenceAudio?: string;
+  }): Promise<AudioBufferData> {
+    const endpoint = this.baseUrl.endsWith("/tts") ? this.baseUrl : `${this.baseUrl}/tts`;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        text: params.text,
+        language_id: params.lang.toLowerCase().split("-")[0] ?? "en",
+        exaggeration: params.exaggeration ?? this.defaultExaggeration,
+        cfg_weight: params.cfgWeight ?? this.defaultCfgWeight,
+        speed_factor: params.speed,
+        reference_audio_filename: params.referenceAudio,
+        output_format: "wav",
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Chatterbox backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
+export interface Qwen3TtsBackendOptions {
+  /** Base URL of a local Qwen3-TTS server (e.g. `http://127.0.0.1:8005`). */
+  readonly baseUrl: string;
+  readonly apiKey?: string;
+  readonly model?: string;
+}
+
+/**
+ * Connects VoxLoom to an Apache-2.0 Alibaba Qwen3-TTS server supporting native
+ * Turkish + 10 languages, natural-language vocal acting prompts (`instruct`),
+ * and 3-second zero-shot voice cloning.
+ */
+export class Qwen3TtsBackend implements TtsBackend {
+  public readonly id: BackendId = "qwen3";
+  public readonly label: string;
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly model: string;
+
+  public constructor(options: Qwen3TtsBackendOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.apiKey = options.apiKey;
+    this.model = options.model ?? "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice";
+    this.label = `Qwen3-TTS (${this.baseUrl})`;
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("qwen3_") || getVoice(voiceId)?.backend === "qwen3";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+    instruct?: string;
+    referenceAudio?: string;
+  }): Promise<AudioBufferData> {
+    const endpoint = this.baseUrl.endsWith("/audio/speech")
+      ? this.baseUrl
+      : `${this.baseUrl}/v1/audio/speech`;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: this.model,
+        input: params.text,
+        voice: params.voice,
+        language: params.lang,
+        speed: params.speed,
+        instruct: params.instruct,
+        reference_audio: params.referenceAudio,
+        response_format: "wav",
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Qwen3-TTS backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
+export interface AhenkBackendOptions {
+  /** Base URL of a local Ahenk Turkish VoxCPM2 / Ahenk Cep server (e.g. `http://127.0.0.1:8006`). */
+  readonly baseUrl: string;
+  readonly defaultEmotion?: string;
+}
+
+/**
+ * Connects VoxLoom to a local Ahenk Turkish TTS server (VoxCPM2 2B LoRA with 6
+ * emotions or lightweight Ahenk Cep CPU model).
+ */
+export class AhenkBackend implements TtsBackend {
+  public readonly id: BackendId = "ahenk";
+  public readonly label: string;
+  private readonly baseUrl: string;
+  private readonly defaultEmotion: string;
+
+  public constructor(options: AhenkBackendOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.defaultEmotion = options.defaultEmotion ?? "neutral";
+    this.label = `Ahenk Turkish TTS (${this.baseUrl})`;
+  }
+
+  public supportsVoice(voiceId: string, lang: string): boolean {
+    return voiceId.startsWith("ahenk_") || getVoice(voiceId)?.backend === "ahenk" || lang === "tr";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+    emotion?: string;
+  }): Promise<AudioBufferData> {
+    const endpoint = this.baseUrl.endsWith("/speak") ? this.baseUrl : `${this.baseUrl}/speak`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: params.text,
+        style: params.emotion ?? this.defaultEmotion,
+        speed: params.speed,
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Ahenk Turkish backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
 export type CustomSynthFn = (params: {
   text: string;
   voice: string;
@@ -437,6 +608,11 @@ export class VoxLoom {
         lang: norm.lang,
         speed,
         blend: resolved.blend,
+        instruct: request.instruct,
+        emotion: request.emotion,
+        exaggeration: request.exaggeration,
+        cfgWeight: request.cfgWeight,
+        referenceAudio: request.referenceAudio,
       });
 
       if (!request.sampleRate && !detectedRate) {
@@ -487,6 +663,11 @@ export class VoxLoom {
         lang: norm.lang,
         speed,
         blend: resolved.blend,
+        instruct: request.instruct,
+        emotion: request.emotion,
+        exaggeration: request.exaggeration,
+        cfgWeight: request.cfgWeight,
+        referenceAudio: request.referenceAudio,
       });
 
       if (!request.sampleRate && !detectedRate) {

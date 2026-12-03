@@ -26,7 +26,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="./">
         <span class="brand-word"><span class="brand-dot" aria-hidden="true"></span>voxloom</span>
-        <span class="brand-ver">v0.1.0</span>
+        <span class="brand-ver">v0.2.0</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a class="nav-link nav-link--hide-sm" href="#audition">Audition</a>
@@ -52,11 +52,11 @@
         <div class="hero-copy">
           <div class="spec-tag">
             <span>MIT OPEN SOURCE</span>
-            <strong>0 PYTHON DEPS · 66 VOICES</strong>
+            <strong>0 PYTHON DEPS · 71 VOICES</strong>
           </div>
           <h1>Speech that stops sounding like a browser.</h1>
           <p class="hero-lead">
-            VoxLoom replaces robotic browser and Google TTS voices with open-weight multilingual neural speech, Turkish and English spoken-text normalization, -16 LUFS broadcast mastering, and a local OpenAI-compatible speech server.
+            VoxLoom replaces robotic browser and Google TTS voices with open-weight multilingual neural speech (Qwen3-TTS, Chatterbox Multilingual, Ahenk Turkish, Kokoro-82M, and in-browser Turkish ONNX), spoken-text normalization, and -16 LUFS warm studio mastering.
           </p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="#integrate">Install CLI &amp; SDK</a>
@@ -65,11 +65,11 @@
           <div class="hero-metrics" aria-label="Engine specifications">
             <div class="metric">
               <span class="metric-val">-16.0 LUFS</span>
-              <span class="metric-label">ITU-R BS.1770 target</span>
+              <span class="metric-label">Warmth EQ + compressor</span>
             </div>
             <div class="metric">
-              <span class="metric-val">66 Voices</span>
-              <span class="metric-label">Turkish, English, global</span>
+              <span class="metric-val">71 Voices</span>
+              <span class="metric-label">Turkish, English, 35+ langs</span>
             </div>
             <div class="metric">
               <span class="metric-val">0 Cloud Fees</span>
@@ -88,8 +88,8 @@
           </div>
 
           <div class="desk-presets" id="preset-bar" aria-label="Language presets">
-            <button type="button" class="chip" data-preset="tr" aria-pressed="false">TR · Türkçe</button>
-            <button type="button" class="chip" data-preset="en-us" aria-pressed="true">EN · US</button>
+            <button type="button" class="chip" data-preset="tr" aria-pressed="true">TR · Türkçe</button>
+            <button type="button" class="chip" data-preset="en-us" aria-pressed="false">EN · US</button>
             <button type="button" class="chip" data-preset="en-gb" aria-pressed="false">EN · UK</button>
             <button type="button" class="chip" data-preset="es" aria-pressed="false">ES</button>
             <button type="button" class="chip" data-preset="fr" aria-pressed="false">FR</button>
@@ -100,10 +100,10 @@
           <div class="desk-body">
             <div>
               <div class="field-label">
-                <label for="script-input">RAW INPUT SCRIPT ([pause 350ms], [breath], CURRENCY, DATES)</label>
-                <span class="mono" id="readout-lang">EN</span>
+                <label for="script-input">RAW INPUT SCRIPT ([pause 350ms], &lt;break/&gt;, [breath], CURRENCY, DATES)</label>
+                <span class="mono" id="readout-lang">TR</span>
               </div>
-              <textarea class="script-input" id="script-input" rows="3">Release v2.4.1 shipped at 19:05 with $1,250.50 saved and 98.4% faster response. [pause 350ms] Notice how VoxLoom expands numbers, pauses cleanly, and masters speech to -16 LUFS.</textarea>
+              <textarea class="script-input" id="script-input" rows="3">Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı. [breath] [pause 350ms] VoxLoom metni doğal Türkçeye çevirir ve yerel sinir ağıyla sıcak stüdyo tonunda seslendirir.</textarea>
             </div>
 
             <div>
@@ -112,9 +112,10 @@
                 <span class="mono">DETERMINISTIC</span>
               </div>
               <div class="norm-box">
-                <div id="norm-output">Release version two point four point one shipped at seven oh five PM with one thousand two hundred fifty dollars and fifty cents saved and ninety-eight point four percent faster response. [pause 350ms] Notice how VoxLoom expands numbers, pauses cleanly, and masters speech to -16 LUFS.</div>
+                <div id="norm-output">Doktor Ayşe on beş Mart iki bin yirmi altıda saat on dört otuzda bin iki yüz elli lira elli kuruş tutarındaki raporu yüzde seksen beş hızlandırdı. [breath] [pause 350ms] VoxLoom metni doğal Türkçeye çevirir ve yerel sinir ağıyla sıcak stüdyo tonunda seslendirir.</div>
                 <div class="cadence-strip" id="cadence-strip">
                   <span class="cadence-pill">chunk <strong>+280ms</strong></span>
+                  <span class="cadence-pill">breath <strong>+260ms</strong></span>
                   <span class="cadence-pill">pause <strong>+350ms</strong></span>
                   <span class="cadence-pill">chunk <strong>+280ms</strong></span>
                 </div>
@@ -127,7 +128,7 @@
                 <div class="monitor-readouts">
                   <span>LOUDNESS <strong id="readout-lufs">-16.0 LUFS</strong></span>
                   <span>CEILING <strong id="readout-peak">-1.0 dBTP</strong></span>
-                  <span>RATE <strong id="readout-rate">24.0 kHz</strong></span>
+                  <span>RATE <strong id="readout-rate">22.1 kHz</strong></span>
                 </div>
               </div>
               <canvas id="scope" width="540" height="58" aria-label="Audio waveform oscilloscope"></canvas>
@@ -140,7 +141,13 @@
               <div class="desk-select-row">
                 <label for="voice-select" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Select neural voice</label>
                 <select class="studio-select" id="voice-select" aria-label="Neural voice">
-                  <option value="af_heart">af_heart (en-US, WebGPU)</option>
+                  <option value="tr_fahrettin">tr_fahrettin (tr-TR, Browser WASM)</option>
+                </select>
+                <label for="profile-select" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Mastering profile</label>
+                <select class="studio-select" id="profile-select" aria-label="Mastering EQ profile">
+                  <option value="warm" selected>Warm Studio</option>
+                  <option value="broadcast">Broadcast EQ</option>
+                  <option value="raw">Raw Unmastered</option>
                 </select>
                 <label class="speed-wrap">
                   <span>RATE</span>
@@ -156,10 +163,10 @@
             </div>
 
             <div class="status-line">
-              <span id="desk-status">A plays raw browser speech; B runs local Apache-2.0 Kokoro-82M WebGPU/WASM mastered to -16 LUFS.</span>
+              <span id="desk-status">Channel A plays raw browser TTS. Channel B synthesizes real in-browser Turkish ONNX (Piper WASM) or fp32 WebGPU Kokoro-82M with warm studio mastering, or connects to local Qwen3-TTS / Chatterbox on :8880.</span>
             </div>
             <div class="status-line">
-              <code id="cli-preview">npx voxloom speak "Release v2.4.1 shipped at 19:05 with $1,250.50 saved and 98.4% faster response." --voice af_heart --lang en</code>
+              <code id="cli-preview">npx voxloom speak "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı." --voice tr_fahrettin --lang tr --profile warm</code>
               <button type="button" class="btn btn--sm" id="btn-copy-cli">Copy</button>
             </div>
           </div>
@@ -232,10 +239,10 @@
         <div class="section-head">
           <div>
             <span class="section-num">02 / OPEN-WEIGHT VOICE CATALOG</span>
-            <h2>Native Turkish and 66 studio voices without vendor lock-in.</h2>
+            <h2>Native Turkish and 71 studio voices without vendor lock-in.</h2>
           </div>
           <p>
-            Voices marked WebGPU run directly inside this browser via Kokoro-82M Apache-2.0 weights. Native Turkish, German, and Arabic voices run locally on CPU via Piper VITS ONNX or any local OpenAI-compatible server.
+            Run Turkish ONNX (Piper WASM) and full fp32 WebGPU Kokoro-82M blends directly in your browser. For indistinguishable-from-human Turkish and 23 languages with emotion, breathing, and 3s voice cloning, pair VoxLoom locally with Qwen3-TTS, Chatterbox Multilingual, or Ahenk VoxCPM2.
           </p>
         </div>
 

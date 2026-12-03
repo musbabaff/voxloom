@@ -1,4 +1,4 @@
-import type { MasteringMetrics, MasteringOptions } from "./types.js";
+import type { MasteringMetrics, MasteringOptions, MasteringProfile } from "./types.js";
 
 export interface BiquadCoefficients {
   readonly b0: number;
@@ -12,7 +12,7 @@ export interface BiquadCoefficients {
  * RBJ Audio EQ Cookbook second-order IIR biquad coefficients.
  */
 export function designBiquad(
-  type: "highpass" | "lowpass" | "peaking" | "highshelf",
+  type: "highpass" | "lowpass" | "peaking" | "highshelf" | "lowshelf",
   sampleRate: number,
   freqHz: number,
   q: number,
@@ -53,6 +53,14 @@ export function designBiquad(
     a0 = 1 + alpha / A;
     a1 = -2 * cosW0;
     a2 = 1 - alpha / A;
+  } else if (type === "lowshelf") {
+    const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+    b0 = A * (A + 1 - (A - 1) * cosW0 + twoSqrtAAlpha);
+    b1 = 2 * A * (A - 1 - (A + 1) * cosW0);
+    b2 = A * (A + 1 - (A - 1) * cosW0 - twoSqrtAAlpha);
+    a0 = A + 1 + (A - 1) * cosW0 + twoSqrtAAlpha;
+    a1 = -2 * (A - 1 + (A + 1) * cosW0);
+    a2 = A + 1 + (A - 1) * cosW0 - twoSqrtAAlpha;
   } else {
     const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
     b0 = A * (A + 1 + (A - 1) * cosW0 + twoSqrtAAlpha);
@@ -109,25 +117,81 @@ export function removeDcOffset(samples: Float32Array, sampleRate: number): Float
 }
 
 /**
- * Broadcast vocal shaping: 75 Hz rumble filter, gentle +1.4 dB presence clarity
- * at 2.8 kHz, subtle -1.8 dB de-esser at 7.2 kHz, and airy 11.5 kHz shelf when
- * sample rate permits.
+ * Studio vocal shaping designed to eliminate metallic neural vocoder sheen
+ * while adding natural studio-microphone chest warmth and diction clarity.
  */
-export function applyVocalEq(samples: Float32Array, sampleRate: number): Float32Array {
-  let buf = applyBiquad(samples, designBiquad("highpass", sampleRate, 75, 0.707));
-  buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 2800, 1.1, 1.4));
-  buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 7200, 2.2, -1.8));
-  if (sampleRate >= 24000) {
-    buf = applyBiquad(buf, designBiquad("highshelf", sampleRate, 10500, 0.707, 0.8));
+export function applyVocalEq(
+  samples: Float32Array,
+  sampleRate: number,
+  profile: MasteringProfile = "warm",
+): Float32Array {
+  if (profile === "raw") return new Float32Array(samples);
+
+  // Clean sub-bass rumble
+  let buf = applyBiquad(samples, designBiquad("highpass", sampleRate, 68, 0.707));
+
+  if (profile === "warm") {
+    // Close-mic chest resonance (+1.8 dB at 185 Hz), natural speech intelligibility (+0.9 dB at 2.2 kHz),
+    // nasal/synthetic upper-mid smoothing (-1.2 dB at 3.6 kHz), and vocoder de-shimmer cut (-2.6 dB at 6.8 kHz)
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 185, 0.85, 1.8));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 2200, 1.2, 0.9));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 3600, 1.4, -1.2));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 6800, 1.8, -2.6));
+  } else if (profile === "broadcast") {
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 170, 0.9, 1.3));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 2800, 1.1, 1.5));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 7200, 2.1, -2.0));
+    if (sampleRate >= 24000) {
+      buf = applyBiquad(buf, designBiquad("highshelf", sampleRate, 10500, 0.707, 0.7));
+    }
+  } else {
+    // 'natural': subtle de-shimmer and gentle low body without heavy coloration
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 190, 0.8, 0.9));
+    buf = applyBiquad(buf, designBiquad("peaking", sampleRate, 6900, 2.0, -1.6));
   }
+
   return buf;
+}
+
+/**
+ * Smooth RMS studio vocal compressor (12 ms attack, 95 ms release, 2.4:1 ratio)
+ * that evens out syllable dynamics like an analog studio condenser channel strip.
+ */
+export function applyVocalCompressor(
+  samples: Float32Array,
+  sampleRate: number,
+  options: { readonly thresholdDb?: number; readonly ratio?: number; readonly makeupDb?: number } = {},
+): Float32Array {
+  if (samples.length === 0) return new Float32Array(0);
+  const thresholdDb = options.thresholdDb ?? -20;
+  const ratio = Math.max(1, options.ratio ?? 2.4);
+  const makeup = Math.pow(10, (options.makeupDb ?? 1.2) / 20);
+  const attackCoeff = Math.exp(-1 / Math.max(1, 0.012 * sampleRate));
+  const releaseCoeff = Math.exp(-1 / Math.max(1, 0.095 * sampleRate));
+
+  const out = new Float32Array(samples.length);
+  let env = 0;
+
+  for (let i = 0; i < samples.length; i++) {
+    const x = samples[i] ?? 0;
+    const level = Math.abs(x);
+    env = level > env ? attackCoeff * env + (1 - attackCoeff) * level : releaseCoeff * env + (1 - releaseCoeff) * level;
+    const envDb = env > 1e-7 ? 20 * Math.log10(env) : -140;
+    let gainDb = 0;
+    if (envDb > thresholdDb) {
+      const over = envDb - thresholdDb;
+      gainDb = over * (1 / ratio - 1);
+    }
+    out[i] = x * Math.pow(10, gainDb / 20) * makeup;
+  }
+  return out;
 }
 
 /** Applies raised-cosine (Hann) fade-in and fade-out to eliminate chunk boundary clicks. */
 export function applyEdgeFades(
   samples: Float32Array,
   sampleRate: number,
-  fadeMs = 8,
+  fadeMs = 10,
 ): Float32Array {
   const out = new Float32Array(samples);
   const fadeSamples = Math.min(
@@ -158,7 +222,6 @@ export function generateRoomTone(
   const raw = new Float32Array(numSamples);
 
   let state = seed >>> 0 || 1;
-  // Paul Kellet pink noise filter state
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
@@ -198,15 +261,37 @@ export function generateRoomTone(
 }
 
 /**
+ * Generates a subtle, shaped vocal breath inhalation envelope (450–2500 Hz
+ * band-passed airflow with gentle attack/decay) for explicit `[breath]` cues.
+ */
+export function generateBreathEnvelope(
+  numSamples: number,
+  sampleRate: number,
+  levelDb = -46,
+  seed = 0x42525448,
+): Float32Array {
+  if (numSamples <= 0) return new Float32Array(0);
+  const base = generateRoomTone(numSamples, sampleRate, levelDb, seed);
+  let shaped = applyBiquad(base, designBiquad("highpass", sampleRate, 420, 0.707));
+  shaped = applyBiquad(shaped, designBiquad("lowpass", sampleRate, 2600, 0.707));
+
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / Math.max(1, numSamples - 1);
+    // Asymmetric inhalation swell: rises smoothly to peak at 38%, tapers gently
+    const env = t < 0.38 ? Math.sin((t / 0.38) * (Math.PI / 2)) : Math.cos(((t - 0.38) / 0.62) * (Math.PI / 2));
+    shaped[i] = (shaped[i] ?? 0) * env * env;
+  }
+  return shaped;
+}
+
+/**
  * ITU-R BS.1770-4 K-weighted integrated loudness measurement (LUFS) with
  * 400 ms overlapping blocks (75% overlap) and absolute (-70 LUFS) + relative (-10 dB) gating.
  */
 export function measureLufs(samples: Float32Array, sampleRate: number): number {
   if (samples.length === 0) return -Infinity;
 
-  // Stage 1: Acoustic head-effect pre-filter (+4 dB high-shelf around 1681 Hz)
   const stage1 = applyBiquad(samples, designBiquad("highshelf", sampleRate, 1681.97, 0.707175, 4.0));
-  // Stage 2: RLB high-pass filter (~38 Hz)
   const weighted = applyBiquad(stage1, designBiquad("highpass", sampleRate, 38.135, 0.500327));
 
   const blockSize = Math.max(1, Math.round(0.4 * sampleRate));
@@ -307,7 +392,6 @@ export function resamplePcm(
     const y2 = samples[Math.min(maxIdx, idx + 1)] ?? 0;
     const y3 = samples[Math.min(maxIdx, idx + 2)] ?? 0;
 
-    // 4-point Catmull-Rom / cubic Hermite spline
     const c0 = y1;
     const c1 = 0.5 * (y2 - y0);
     const c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
@@ -324,8 +408,8 @@ export interface StitchSegment {
 }
 
 /**
- * Stitches synthesized audio segments with click-free Hann fades and optional
- * studio room tone during pauses.
+ * Stitches synthesized audio segments with click-free Hann fades, studio room
+ * tone during pauses, and shaped breath airflow envelopes for `[breath]` cues.
  */
 export function stitchSegments(
   segments: readonly StitchSegment[],
@@ -334,7 +418,7 @@ export function stitchSegments(
 ): Float32Array {
   const useRoomTone = options.roomTone ?? true;
   const roomToneDb = options.roomToneDb ?? -62;
-  const edgeFadeMs = options.edgeFadeMs ?? 8;
+  const edgeFadeMs = options.edgeFadeMs ?? 10;
 
   const pieces: Float32Array[] = [];
   let totalLength = 0;
@@ -353,11 +437,11 @@ export function stitchSegments(
       const gapSamples = Math.round((seg.pauseAfterMs / 1000) * sampleRate);
       if (gapSamples > 0) {
         let gap: Float32Array;
-        if (useRoomTone) {
-          // Slightly elevated soft-air envelope for explicit [breath] cues
-          const level = seg.kind === "breath" ? Math.min(-44, roomToneDb + 12) : roomToneDb;
+        if (seg.kind === "breath" && useRoomTone) {
+          gap = generateBreathEnvelope(gapSamples, sampleRate, Math.min(-42, roomToneDb + 16), 0x42520000 + i * 97);
+        } else if (useRoomTone) {
           gap = applyEdgeFades(
-            generateRoomTone(gapSamples, sampleRate, level, 0x564f5800 + i * 97),
+            generateRoomTone(gapSamples, sampleRate, roomToneDb, 0x564f5800 + i * 97),
             sampleRate,
             Math.min(25, seg.pauseAfterMs / 3),
           );
@@ -380,18 +464,20 @@ export function stitchSegments(
 }
 
 /**
- * Full studio mastering chain: DC offset removal -> broadcast vocal EQ ->
- * ITU-R BS.1770 LUFS loudness normalization -> -1.0 dBTP soft-knee peak limiter.
+ * Full studio mastering chain: DC offset removal -> human warmth & de-shimmer EQ ->
+ * gentle vocal compression -> ITU-R BS.1770 LUFS loudness normalization -> -1.0 dBTP limiter.
  */
 export function masterAudio(
   samples: Float32Array,
   sampleRate: number,
   options: MasteringOptions = {},
 ): { readonly samples: Float32Array; readonly sampleRate: number; readonly metrics: MasteringMetrics } {
-  const enabled = options.enabled ?? true;
+  const profile = options.profile ?? "warm";
+  const enabled = (options.enabled ?? true) && profile !== "raw";
   const targetLufs = options.targetLufs ?? -16.0;
   const peakCeilingDb = options.peakCeilingDb ?? -1.0;
   const vocalEq = options.vocalEq ?? true;
+  const useCompressor = options.compressor ?? true;
 
   const durationSec = Number((samples.length / Math.max(1, sampleRate)).toFixed(3));
   const inputLufs = measureLufs(samples, sampleRate);
@@ -412,13 +498,15 @@ export function masterAudio(
 
   let buf = removeDcOffset(samples, sampleRate);
   if (vocalEq) {
-    buf = applyVocalEq(buf, sampleRate);
+    buf = applyVocalEq(buf, sampleRate, profile);
+  }
+  if (useCompressor) {
+    buf = applyVocalCompressor(buf, sampleRate);
   }
 
   const preLufs = measureLufs(buf, sampleRate);
   let gainDb = 0;
   if (Number.isFinite(preLufs) && preLufs > -65) {
-    // Cap boost at +24 dB to avoid amplifying pure silence
     gainDb = Math.max(-24, Math.min(24, targetLufs - preLufs));
     const linearGain = Math.pow(10, gainDb / 20);
     for (let i = 0; i < buf.length; i++) {

@@ -4,18 +4,21 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chunkSpeechText } from "./chunker.js";
 import {
+  AhenkBackend,
+  ChatterboxBackend,
   KokoroBackend,
   OpenAICompatibleBackend,
   PiperBackend,
+  Qwen3TtsBackend,
   VoxLoom,
 } from "./engine.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { startVoxLoomServer } from "./server.js";
-import type { BackendId, TtsBackend } from "./types.js";
+import type { BackendId, MasteringProfile, TtsBackend } from "./types.js";
 import { listVoices } from "./voices.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -32,11 +35,19 @@ Options:
   -v, --voice <id>          Voice ID, OpenAI alias, or blend (e.g. af_heart:0.65+af_bella:0.35)
   -l, --lang <code>         ISO 639-1 code (tr, en, es, fr, de, ja, zh, hi...) or auto
   -s, --speed <num>         Speaking speed 0.5–2.0 (default: 1.0)
-  -b, --backend <id>        Backend: kokoro | piper | openai
-      --openai-url <url>    OpenAI-compatible speech endpoint (e.g. http://127.0.0.1:8880/v1)
-      --openai-model <id>   Model name for OpenAI-compatible backend (default: tts-1)
-      --piper-dir <dir>     Directory holding Piper .onnx models
-      --voices <k=v,...>    Speaker-to-voice map for dialogue (e.g. Host=af_heart,Guest=am_michael)
+  -b, --backend <id>          Backend: qwen3 | chatterbox | ahenk | kokoro | piper | openai
+      --qwen-url <url>        Local Qwen3-TTS server (native Turkish + 10 langs, 3s cloning)
+      --chatterbox-url <url>  Local Chatterbox Multilingual server (Turkish + 23 langs, emotion)
+      --ahenk-url <url>       Local Ahenk Turkish VoxCPM2 / Cep server
+      --openai-url <url>      OpenAI-compatible speech endpoint (e.g. http://127.0.0.1:8880/v1)
+      --openai-model <id>     Model name for OpenAI-compatible backend (default: tts-1)
+      --piper-dir <dir>       Directory holding Piper .onnx models
+      --instruct <prompt>     Vocal acting/style prompt (Qwen3-TTS)
+      --emotion <name>        Emotion preset (Ahenk: warm|happy|calm|neutral)
+      --exaggeration <0-1>    Expressiveness level (Chatterbox, default 0.55)
+      --ref-audio <path>      3-10s reference clip for zero-shot voice cloning
+      --profile <name>        Mastering EQ profile: warm | broadcast | natural | raw
+      --voices <k=v,...>      Speaker-to-voice map for dialogue (e.g. Host=af_heart,Guest=am_michael)
       --no-master           Disable -16 LUFS studio vocal mastering
       --no-normalize        Disable spoken-text normalization
       --port <num>          HTTP server port (default: 8880)
@@ -97,6 +108,19 @@ function parseArgv(argv: readonly string[]): ParsedArgs {
 
 function buildEngineFromFlags(flags: Record<string, string | boolean>): VoxLoom {
   const backends: TtsBackend[] = [];
+  const qwenUrl = typeof flags["qwen-url"] === "string" ? flags["qwen-url"] : process.env["VOXLOOM_QWEN_URL"];
+  if (qwenUrl) {
+    backends.push(new Qwen3TtsBackend({ baseUrl: qwenUrl, apiKey: process.env["VOXLOOM_API_KEY"] }));
+  }
+  const chatterboxUrl =
+    typeof flags["chatterbox-url"] === "string" ? flags["chatterbox-url"] : process.env["VOXLOOM_CHATTERBOX_URL"];
+  if (chatterboxUrl) {
+    backends.push(new ChatterboxBackend({ baseUrl: chatterboxUrl, apiKey: process.env["VOXLOOM_API_KEY"] }));
+  }
+  const ahenkUrl = typeof flags["ahenk-url"] === "string" ? flags["ahenk-url"] : process.env["VOXLOOM_AHENK_URL"];
+  if (ahenkUrl) {
+    backends.push(new AhenkBackend({ baseUrl: ahenkUrl }));
+  }
   const openaiUrl = typeof flags["openai-url"] === "string" ? flags["openai-url"] : process.env["VOXLOOM_OPENAI_URL"];
   if (openaiUrl) {
     backends.push(
@@ -202,13 +226,18 @@ export async function runCli(
       }
       const engine = buildEngineFromFlags(flags);
       const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "out.wav");
+      const profile = typeof flags["profile"] === "string" ? (flags["profile"] as MasteringProfile) : undefined;
       const res = await engine.speak({
         text,
         voice: typeof flags["voice"] === "string" ? flags["voice"] : undefined,
         lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
         speed: typeof flags["speed"] === "string" ? Number(flags["speed"]) : undefined,
         backend: typeof flags["backend"] === "string" ? (flags["backend"] as BackendId) : undefined,
-        master: !flags["no-master"],
+        instruct: typeof flags["instruct"] === "string" ? flags["instruct"] : undefined,
+        emotion: typeof flags["emotion"] === "string" ? flags["emotion"] : undefined,
+        exaggeration: typeof flags["exaggeration"] === "string" ? Number(flags["exaggeration"]) : undefined,
+        referenceAudio: typeof flags["ref-audio"] === "string" ? flags["ref-audio"] : undefined,
+        master: flags["no-master"] ? false : profile ? { enabled: true, profile } : true,
         normalize: !flags["no-normalize"],
       });
       await writeFile(outPath, res.audio);
