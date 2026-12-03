@@ -1,6 +1,6 @@
 {
   "name": "voxloom",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Studio-realistic multilingual open-source TTS engine, human prosody normalizer, -16 LUFS vocal mastering DSP, OpenAI-compatible /v1/audio/speech API server, CLI, MCP server, and Browser WebGPU studio.",
   "license": "MIT",
   "author": "Mustafa Babayev <musbabaff@users.noreply.github.com>",
@@ -66,6 +66,14 @@
     "./hooks": {
       "types": "./dist/hooks.d.ts",
       "import": "./dist/hooks.js"
+    },
+    "./dubbing": {
+      "types": "./dist/dubbing.d.ts",
+      "import": "./dist/dubbing.js"
+    },
+    "./podify": {
+      "types": "./dist/podify.d.ts",
+      "import": "./dist/podify.js"
     },
     "./server": {
       "types": "./dist/server.d.ts",

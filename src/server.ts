@@ -2,8 +2,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { chunkSpeechText } from "./chunker.js";
 import { runDoctor } from "./doctor.js";
+import { dubSubtitles } from "./dubbing.js";
 import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
+import { podifySource } from "./podify.js";
 import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { ELEVENLABS_VOICE_ALIASES, listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
@@ -184,7 +186,7 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.4.0",
+        version: "0.5.0",
         voices: VOICE_CATALOG.length,
         cache: engine.getCacheStats() ?? null,
       });
@@ -239,6 +241,66 @@ async function handleRequest(
       const norm = normalizeSpeechText(input, { lang, lexicon, useDefaultLexicon });
       const chunks = chunkSpeechText(norm.normalized);
       sendJson(res, 200, { ...norm, chunks });
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/dub") {
+      const body = await readJsonBody(req, maxBodyBytes);
+      const srt = typeof body["srt"] === "string" ? body["srt"] : "";
+      if (!srt.trim()) {
+        sendJson(res, 400, { error: { message: "Field 'srt' (non-empty SRT/VTT string) is required." } });
+        return;
+      }
+      const voice = typeof body["voice"] === "string" ? body["voice"] : undefined;
+      const lang = typeof body["lang"] === "string" ? body["lang"] : "auto";
+      const maxSpeedup = typeof body["maxSpeedup"] === "number" ? body["maxSpeedup"] : undefined;
+      const dubbed = await dubSubtitles(engine, srt, { voice, lang, maxSpeedup });
+      if (body["response_format"] === "json") {
+        sendJson(res, 200, {
+          sampleRate: dubbed.sampleRate,
+          metrics: dubbed.metrics,
+          stats: dubbed.stats,
+          srt: dubbed.srt,
+          audioBase64: Buffer.from(dubbed.audio).toString("base64"),
+        });
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Content-Length", dubbed.audio.byteLength);
+      res.setHeader("X-VoxLoom-Lufs", String(dubbed.metrics.outputLufs));
+      res.end(Buffer.from(dubbed.audio));
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/podify") {
+      const body = await readJsonBody(req, maxBodyBytes);
+      const source = typeof body["url"] === "string" ? body["url"] : typeof body["text"] === "string" ? body["text"] : "";
+      if (!source.trim()) {
+        sendJson(res, 400, { error: { message: "Field 'text' or 'url' is required." } });
+        return;
+      }
+      const lang = typeof body["lang"] === "string" ? body["lang"] : "auto";
+      const stereo = body["stereo"] !== false;
+      const llmUrl = typeof body["llm_url"] === "string" ? body["llm_url"] : undefined;
+      const pod = await podifySource(engine, source, { lang, stereo, llmUrl });
+      if (body["response_format"] === "json") {
+        sendJson(res, 200, {
+          script: pod.script,
+          turnCount: pod.turnCount,
+          channels: pod.channels ?? 2,
+          metrics: pod.metrics,
+          srt: pod.srt,
+          vtt: pod.vtt,
+          audioBase64: Buffer.from(pod.audio).toString("base64"),
+        });
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Content-Length", pod.audio.byteLength);
+      res.setHeader("X-VoxLoom-Channels", String(pod.channels ?? 2));
+      res.end(Buffer.from(pod.audio));
       return;
     }
 

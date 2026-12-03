@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { synthesizeAudiobook } from "./audiobook.js";
 import { chunkSpeechText } from "./chunker.js";
 import { runDoctor } from "./doctor.js";
+import { dubSubtitles } from "./dubbing.js";
 import {
   AhenkBackend,
   ChatterboxBackend,
@@ -18,13 +19,14 @@ import { generateHookConfig, installAgentHook, type AgentHookTarget } from "./ho
 import { loadLexiconFile } from "./lexicon.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
+import { podifySource } from "./podify.js";
 import { startVoxLoomServer } from "./server.js";
 import type { BackendId, MasteringProfile, TtsBackend } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav } from "./wav.js";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -33,6 +35,8 @@ Usage:
   voxloom podcast <file> [options]      Render multi-speaker stereo podcast with optional music ducking
   voxloom dialogue <file> [options]     Alias for podcast / multi-speaker [Speaker]: script synthesis
   voxloom audiobook <file.md> [options] Split Markdown chapters into mastered WAV + SRT audiobook files
+  voxloom dub <file.srt> [options]      Synthesize pitch-safe WSOLA time-aligned dubbed WAV from SRT/VTT
+  voxloom podify <url|file> [options]   Convert article/URL/Markdown into 2-speaker stereo podcast WAV + SRT
   voxloom normalize <text> [options]    Inspect spoken-text normalization, lexicon & prosody chunks
   voxloom voices [options]              List 71 open-weight neural voices (Turkish, English, 35+ langs)
   voxloom doctor [--json]               Detect GPU, Python, Piper, and local Chatterbox/Qwen3/Ahenk servers
@@ -391,6 +395,50 @@ export async function runCli(
       out(
         `Wrote ${outPath} (${res.channels ?? 1}ch, ${res.metrics.durationSec}s, ${res.metrics.outputLufs} LUFS, voices=${res.voice}, ${res.elapsedMs}ms)\n`,
       );
+      return 0;
+    }
+
+    if (command === "dub") {
+      const fileArg = positional[1];
+      if (!fileArg) {
+        err("Usage: voxloom dub <subtitles.srt> [--out dubbed.wav] [--voice tr_fahrettin] [--max-speed 1.45]\n");
+        return 1;
+      }
+      const srtText = await readFile(resolve(fileArg), "utf8");
+      const engine = buildEngineFromFlags(flags);
+      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "dubbed.wav");
+      const res = await dubSubtitles(engine, srtText, {
+        voice: typeof flags["voice"] === "string" ? flags["voice"] : undefined,
+        lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
+        maxSpeedup: typeof flags["max-speed"] === "string" ? Number(flags["max-speed"]) : undefined,
+      });
+      await writeFile(outPath, res.audio);
+      if (typeof flags["srt"] === "string") await writeFile(resolve(flags["srt"]), res.srt, "utf8");
+      out(
+        `Dubbed ${res.stats.totalCues} cues -> ${outPath} (${res.metrics.durationSec}s, ${res.stats.stretchedCues} WSOLA-fitted, max ${res.stats.maxStretchFactor}x, ${res.metrics.outputLufs} LUFS)\n`,
+      );
+      return 0;
+    }
+
+    if (command === "podify") {
+      const targetArg = positional[1];
+      if (!targetArg) {
+        err("Usage: voxloom podify <url|article.md> [--out podcast.wav] [--srt ep.srt] [--llm-url http://127.0.0.1:11434/v1]\n");
+        return 1;
+      }
+      const source = /^https?:\/\//i.test(targetArg) ? targetArg : await readFile(resolve(targetArg), "utf8");
+      const engine = buildEngineFromFlags(flags);
+      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "podify.wav");
+      const res = await podifySource(engine, source, {
+        lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
+        voices: parseVoiceMapFlag(flags["voices"]),
+        llmUrl: typeof flags["llm-url"] === "string" ? flags["llm-url"] : undefined,
+        llmModel: typeof flags["llm-model"] === "string" ? flags["llm-model"] : undefined,
+        stereo: true,
+      });
+      await writeFile(outPath, res.audio);
+      if (typeof flags["srt"] === "string") await writeFile(resolve(flags["srt"]), res.srt, "utf8");
+      out(`Podified ${res.turnCount} turns -> ${outPath} (stereo, ${res.metrics.durationSec}s, ${res.metrics.outputLufs} LUFS)\n`);
       return 0;
     }
 

@@ -546,6 +546,75 @@ export function mixWithBackgroundDucking(
 }
 
 /**
+ * Pitch-preserving WSOLA (Waveform Similarity Overlap-Add) time-stretching so
+ * dubbed speech fits exact SRT subtitle slots without chipmunk pitch distortion.
+ * `speedFactor > 1` shortens duration (faster), `< 1` lengthens duration (slower).
+ */
+export function timeStretchWsola(
+  samples: Float32Array,
+  sampleRate: number,
+  speedFactor: number,
+): Float32Array {
+  const rate = Math.max(0.55, Math.min(1.85, speedFactor));
+  if (samples.length < 512 || Math.abs(rate - 1) < 0.015) {
+    return new Float32Array(samples);
+  }
+
+  const winSize = Math.max(256, Math.round(0.028 * sampleRate)); // 28 ms Hann window
+  const synHop = Math.floor(winSize / 2);
+  const anaHop = Math.max(16, Math.round(synHop * rate));
+  const searchRadius = Math.max(16, Math.round(0.008 * sampleRate)); // +/- 8 ms correlation search
+
+  const hann = new Float32Array(winSize);
+  for (let i = 0; i < winSize; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (winSize - 1)));
+  }
+
+  const outLen = Math.max(winSize, Math.round(samples.length / rate));
+  const out = new Float32Array(outLen);
+  const norm = new Float32Array(outLen);
+
+  let inPos = 0;
+  let outPos = 0;
+
+  while (outPos + winSize <= outLen && inPos < samples.length) {
+    let bestOffset = 0;
+    if (outPos > 0) {
+      let bestCorr = -Infinity;
+      const minDelta = Math.max(-searchRadius, -inPos);
+      const maxDelta = Math.min(searchRadius, samples.length - winSize - inPos);
+      for (let d = minDelta; d <= maxDelta; d += 4) {
+        let corr = 0;
+        for (let k = 0; k < synHop; k += 4) {
+          corr += (out[outPos + k] ?? 0) * (samples[inPos + d + k] ?? 0);
+        }
+        if (corr > bestCorr) {
+          bestCorr = corr;
+          bestOffset = d;
+        }
+      }
+    }
+
+    const srcStart = Math.max(0, Math.min(samples.length - 1, inPos + bestOffset));
+    for (let i = 0; i < winSize; i++) {
+      const s = samples[srcStart + i] ?? 0;
+      const w = hann[i] ?? 0;
+      out[outPos + i] = (out[outPos + i] ?? 0) + s * w;
+      norm[outPos + i] = (norm[outPos + i] ?? 0) + w;
+    }
+
+    inPos += anaHop;
+    outPos += synHop;
+  }
+
+  for (let i = 0; i < outLen; i++) {
+    const n = norm[i] ?? 0;
+    if (n > 1e-4) out[i] = (out[i] ?? 0) / n;
+  }
+  return out;
+}
+
+/**
  * ITU-R BS.1770-4 K-weighted integrated loudness measurement (LUFS) with
  * 400 ms overlapping blocks (75% overlap) and absolute (-70 LUFS) + relative (-10 dB) gating.
  */
