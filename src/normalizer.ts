@@ -279,9 +279,7 @@ export function normalizeForSpeech(
     if (text !== before) transformations.push("clean-urls");
   }
 
-  if (expandNumbers && (detected === "tr" || detected === "en")) {
-    const before = text;
-
+  function expandNumericText(text: string): string {
     // Semantic versions: v2.4.1
     text = text.replace(/\bv(\d+)\.(\d+)(?:\.(\d+))?\b/gi, (_m, a: string, b: string, c?: string) => {
       const word = detected === "tr" ? "sürüm" : "version";
@@ -400,6 +398,24 @@ export function normalizeForSpeech(
       );
     }
 
+    return text;
+  }
+
+  if (expandNumbers && (detected === "tr" || detected === "en")) {
+    const before = text;
+    // Keep suffixes separate until the complete date, time or number has been spoken.
+    const parts = detected === "tr" ? text.split(/(?<=\d)(['’][a-zçğıöşü]+)/u) : [text];
+    for (let i = 0; i < parts.length; i += 2) {
+      let words = expandNumericText(parts[i]!);
+      const suffix = parts[i + 1];
+      if (suffix && /\p{L}$/u.test(words)) {
+        // dört becomes dörd before a vowel: 4'ü -> dördü, but 4'te -> dörtte.
+        if (/^['’][aeıioöuü]/u.test(suffix)) words = words.replace(/dört$/, "dörd");
+        parts[i + 1] = suffix.slice(1);
+      }
+      parts[i] = words;
+    }
+    text = parts.join("");
     if (text !== before) transformations.push(`expand-numbers-${detected}`);
   }
 

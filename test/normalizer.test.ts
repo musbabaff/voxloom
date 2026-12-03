@@ -56,6 +56,26 @@ describe("number-to-words", () => {
 });
 
 describe("normalizeForSpeech", () => {
+  it("joins Turkish suffixes to the spoken number, percentage, time or year", () => {
+    const cases = [
+      ["1995'te", "bin dokuz yüz doksan beşte"],
+      ["2026'da", "iki bin yirmi altıda"],
+      ["3'üncü", "üçüncü"],
+      ["24’üncü", "yirmi dördüncü"],
+      ["2'nci", "ikinci"],
+      ["%50'si", "yüzde ellisi"],
+      ["14:30'da", "on dört otuzda"],
+      ["4'te", "dörtte"],
+      ["15.03.2026’da 14:30'da", "on beş Mart iki bin yirmi altıda on dört otuzda"],
+      ["A4'te", "A4'te"],
+      ["Ankara'da 4'ü", "Ankara'da dördü"],
+    ] as const;
+    for (const [input, expected] of cases) {
+      assert.equal(normalizeForSpeech(input, { lang: "tr" }).normalized, expected, input);
+    }
+    assert.equal(normalizeForSpeech("4'te", { lang: "tr", expandNumbers: false }).normalized, "4'te");
+  });
+
   it("expands Turkish currencies, times, percentages, dates, ordinals, and abbreviations", () => {
     const input =
       "Dr. Ahmet 15.03.2026 saat 14:30 tarihinde 3. katta ₺1.250,50 ve %85 indirimle v2.4.1 sürümünü tanıttı.";
