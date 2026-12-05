@@ -20,28 +20,30 @@ import { loadLexiconFile } from "./lexicon.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { podifySource } from "./podify.js";
+import { getDefaultModelsDir, listPullableVoices, listPulledModels, pullVoiceModel } from "./pull.js";
 import { startVoxLoomServer } from "./server.js";
-import type { BackendId, MasteringProfile, TtsBackend } from "./types.js";
+import type { AudioFormat, BackendId, MasteringProfile, TtsBackend } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav } from "./wav.js";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
 Usage:
-  voxloom speak <text> [options]        Synthesize -16 LUFS mastered WAV + optional SRT/VTT subtitles
+  voxloom pull <voice|all-tr|list>      Download Piper ONNX voice models automatically (like ollama pull)
+  voxloom speak <text> [options]        Synthesize -16 LUFS mastered audio (wav|pcm|mulaw|alaw|mp3|opus) + SRT
   voxloom podcast <file> [options]      Render multi-speaker stereo podcast with optional music ducking
   voxloom dialogue <file> [options]     Alias for podcast / multi-speaker [Speaker]: script synthesis
   voxloom audiobook <file.md> [options] Split Markdown chapters into mastered WAV + SRT audiobook files
   voxloom dub <file.srt> [options]      Synthesize pitch-safe WSOLA time-aligned dubbed WAV from SRT/VTT
   voxloom podify <url|file> [options]   Convert article/URL/Markdown into 2-speaker stereo podcast WAV + SRT
-  voxloom normalize <text> [options]    Inspect spoken-text normalization, lexicon & prosody chunks
-  voxloom voices [options]              List 71 open-weight neural voices (Turkish, English, 35+ langs)
+  voxloom normalize <text> [options]    Inspect spoken-text normalization (TR/EN/AZ/DE/ES/FR), lexicon & prosody
+  voxloom voices [options]              List open-weight neural voices (Turkish, English, 35+ langs)
   voxloom doctor [--json]               Detect GPU, Python, Piper, and local Chatterbox/Qwen3/Ahenk servers
   voxloom hook install [options]        Install voice notification hook for Claude Code, Cursor, or shell
-  voxloom serve [options]               Start OpenAI + ElevenLabs drop-in speech & SSE stream HTTP server
+  voxloom serve [options]               Start OpenAI + ElevenLabs HTTP, Chunked Stream, SSE & WebSocket server
   voxloom mcp [options]                 Start the MCP JSON-RPC stdio server for AI agents
 
 Options:
@@ -95,6 +97,7 @@ const BOOL_FLAGS = new Set([
   "stdin",
   "stereo",
   "default-lexicon",
+  "force",
 ]);
 
 function parseArgv(argv: readonly string[]): ParsedArgs {
@@ -313,21 +316,51 @@ export async function runCli(
       return 0;
     }
 
+    if (command === "pull") {
+      const target = positional[1];
+      const modelsDir = typeof flags["dir"] === "string" ? resolve(flags["dir"]) : getDefaultModelsDir();
+      if (!target || target === "list") {
+        const installed = await listPulledModels(modelsDir);
+        const pullable = listPullableVoices();
+        if (flags["json"]) {
+          out(`${JSON.stringify({ modelsDir, installed, pullable }, null, 2)}\n`);
+          return 0;
+        }
+        out(`Models dir: ${modelsDir}\nInstalled (${installed.length}): ${installed.join(", ") || "none"}\n\nPullable Piper voices:\n`);
+        for (const p of pullable) {
+          out(`  ${p.voiceId.padEnd(18)} ${p.modelId}\n`);
+        }
+        return 0;
+      }
+      const targets = target === "all-tr" ? ["tr_fahrettin", "tr_dfki", "tr_fettah"] : [target];
+      for (const v of targets) {
+        const pulled = await pullVoiceModel(v, {
+          modelsDir,
+          force: flags["force"] === true,
+          onProgress: (m) => out(`${m}\n`),
+        });
+        out(`Ready: ${pulled.voiceId} -> ${pulled.onnxPath}\n`);
+      }
+      return 0;
+    }
+
     if (command === "speak") {
       const text = positional.slice(1).join(" ").trim();
       if (!text) {
-        err("Usage: voxloom speak <text> [--out out.wav] [--srt out.srt] [--voice af_heart]\n");
+        err("Usage: voxloom speak <text> [--out out.wav] [--format wav|pcm|mulaw|alaw|mp3|opus] [--srt out.srt] [--voice af_heart]\n");
         return 1;
       }
       const engine = buildEngineFromFlags(flags);
       const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "out.wav");
       const profile = typeof flags["profile"] === "string" ? (flags["profile"] as MasteringProfile) : undefined;
+      const format = typeof flags["format"] === "string" ? (flags["format"].toLowerCase() as AudioFormat) : "wav";
       const res = await engine.speak({
         text,
         voice: typeof flags["voice"] === "string" ? flags["voice"] : undefined,
         lang: typeof flags["lang"] === "string" ? flags["lang"] : "auto",
         speed: typeof flags["speed"] === "string" ? Number(flags["speed"]) : undefined,
         backend: typeof flags["backend"] === "string" ? (flags["backend"] as BackendId) : undefined,
+        format,
         instruct: typeof flags["instruct"] === "string" ? flags["instruct"] : undefined,
         emotion: typeof flags["emotion"] === "string" ? flags["emotion"] : undefined,
         exaggeration: typeof flags["exaggeration"] === "string" ? Number(flags["exaggeration"]) : undefined,

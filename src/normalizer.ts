@@ -136,14 +136,222 @@ export function numberToEnglish(n: number): string {
   return neg ? `minus ${text}` : text;
 }
 
+// ─── Azerbaijani, German, Spanish & French Number-to-Words ──────────────────
+
+const AZ_ONES = ["", "bir", "iki", "üç", "dörd", "beş", "altı", "yeddi", "səkkiz", "doqquz"];
+const AZ_TENS = ["", "on", "iyirmi", "otuz", "qırx", "əlli", "altmış", "yetmiş", "səksən", "doxsan"];
+const AZ_SCALES = ["", "min", "milyon", "milyard", "trilyon"];
+const AZ_MONTHS = [
+  "", "Yanvar", "Fevral", "Mart", "Aprel", "May", "İyun",
+  "İyul", "Avqust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr",
+];
+
+function azUnderThousand(n: number): string {
+  const parts: string[] = [];
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  if (h === 1) parts.push("yüz");
+  else if (h > 1) parts.push(`${AZ_ONES[h]} yüz`);
+  const t = Math.floor(rem / 10);
+  const o = rem % 10;
+  if (t > 0) parts.push(AZ_TENS[t]!);
+  if (o > 0) parts.push(AZ_ONES[o]!);
+  return parts.join(" ");
+}
+
+export function numberToAzerbaijani(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (n === 0) return "sıfır";
+  const neg = n < 0;
+  const abs = Math.floor(Math.abs(n));
+  if (abs === 0) return "sıfır";
+  const groups: string[] = [];
+  let rem = abs;
+  let scaleIdx = 0;
+  while (rem > 0 && scaleIdx < AZ_SCALES.length) {
+    const chunk = rem % 1000;
+    if (chunk > 0) {
+      const scale = AZ_SCALES[scaleIdx]!;
+      if (scaleIdx === 1 && chunk === 1) groups.unshift("min");
+      else groups.unshift(scale ? `${azUnderThousand(chunk)} ${scale}` : azUnderThousand(chunk));
+    }
+    rem = Math.floor(rem / 1000);
+    scaleIdx += 1;
+  }
+  return neg ? `mənfi ${groups.join(" ")}` : groups.join(" ");
+}
+
+const DE_ONES = [
+  "", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun",
+  "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
+];
+const DE_TENS = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+const DE_MONTHS = [
+  "", "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember",
+];
+
+function deUnderThousand(n: number): string {
+  let out = "";
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  if (h > 0) out += `${h === 1 ? "ein" : DE_ONES[h]}hundert`;
+  if (rem >= 20) {
+    const t = Math.floor(rem / 10);
+    const o = rem % 10;
+    out += o === 0 ? DE_TENS[t]! : `${o === 1 ? "ein" : DE_ONES[o]}und${DE_TENS[t]}`;
+  } else if (rem > 0) {
+    out += DE_ONES[rem]!;
+  }
+  return out;
+}
+
+export function numberToGerman(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (n === 0) return "null";
+  const neg = n < 0;
+  let rem = Math.floor(Math.abs(n));
+  if (rem === 0) return "null";
+  const parts: string[] = [];
+  const billions = Math.floor(rem / 1_000_000_000);
+  rem %= 1_000_000_000;
+  const millions = Math.floor(rem / 1_000_000);
+  rem %= 1_000_000;
+  const thousands = Math.floor(rem / 1000);
+  rem %= 1000;
+  if (billions > 0) parts.push(billions === 1 ? "eine Milliarde" : `${deUnderThousand(billions)} Milliarden`);
+  if (millions > 0) parts.push(millions === 1 ? "eine Million" : `${deUnderThousand(millions)} Millionen`);
+  if (thousands > 0) {
+    const tStr = thousands === 1 ? "eintausend" : `${deUnderThousand(thousands)}tausend`;
+    parts.push(rem > 0 ? `${tStr}${deUnderThousand(rem)}` : tStr);
+  } else if (rem > 0) {
+    parts.push(deUnderThousand(rem));
+  }
+  return neg ? `minus ${parts.join(" ")}` : parts.join(" ");
+}
+
+const ES_ONES = [
+  "", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
+  "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
+  "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco",
+  "veintiséis", "veintisiete", "veintiocho", "veintinueve",
+];
+const ES_TENS = ["", "", "veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+const ES_HUNDREDS = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+const ES_MONTHS = [
+  "", "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+function esUnderThousand(n: number): string {
+  if (n === 100) return "cien";
+  const parts: string[] = [];
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  if (h > 0) parts.push(ES_HUNDREDS[h]!);
+  if (rem >= 30) {
+    const t = Math.floor(rem / 10);
+    const o = rem % 10;
+    parts.push(o > 0 ? `${ES_TENS[t]} y ${ES_ONES[o]}` : ES_TENS[t]!);
+  } else if (rem > 0) {
+    parts.push(ES_ONES[rem]!);
+  }
+  return parts.join(" ");
+}
+
+export function numberToSpanish(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (n === 0) return "cero";
+  const neg = n < 0;
+  let rem = Math.floor(Math.abs(n));
+  if (rem === 0) return "cero";
+  const parts: string[] = [];
+  const millions = Math.floor(rem / 1_000_000);
+  rem %= 1_000_000;
+  const thousands = Math.floor(rem / 1000);
+  rem %= 1000;
+  if (millions > 0) parts.push(millions === 1 ? "un millón" : `${esUnderThousand(millions)} millones`);
+  if (thousands > 0) {
+    parts.push(thousands === 1 ? "mil" : `${esUnderThousand(thousands).replace(/uno$/, "un")} mil`);
+  }
+  if (rem > 0) parts.push(esUnderThousand(rem));
+  return neg ? `menos ${parts.join(" ")}` : parts.join(" ");
+}
+
+const FR_ONES = [
+  "", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
+  "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf",
+];
+const FR_TENS = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+const FR_MONTHS = [
+  "", "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+];
+
+function frUnderHundred(n: number): string {
+  if (n < 20) return FR_ONES[n]!;
+  const t = Math.floor(n / 10);
+  const o = n % 10;
+  if (t === 7 || t === 9) {
+    const sub = 10 + o;
+    if (t === 7 && o === 1) return "soixante et onze";
+    return `${FR_TENS[t]}-${FR_ONES[sub]}`;
+  }
+  if (t === 8) {
+    return o === 0 ? "quatre-vingts" : `quatre-vingt-${FR_ONES[o]}`;
+  }
+  if (o === 0) return FR_TENS[t]!;
+  if (o === 1) return `${FR_TENS[t]} et un`;
+  return `${FR_TENS[t]}-${FR_ONES[o]}`;
+}
+
+function frUnderThousand(n: number): string {
+  const parts: string[] = [];
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  if (h === 1) parts.push("cent");
+  else if (h > 1) parts.push(rem === 0 ? `${FR_ONES[h]} cents` : `${FR_ONES[h]} cent`);
+  if (rem > 0) parts.push(frUnderHundred(rem));
+  return parts.join(" ");
+}
+
+export function numberToFrench(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (n === 0) return "zéro";
+  const neg = n < 0;
+  let rem = Math.floor(Math.abs(n));
+  if (rem === 0) return "zéro";
+  const parts: string[] = [];
+  const millions = Math.floor(rem / 1_000_000);
+  rem %= 1_000_000;
+  const thousands = Math.floor(rem / 1000);
+  rem %= 1000;
+  if (millions > 0) parts.push(millions === 1 ? "un million" : `${frUnderThousand(millions)} millions`);
+  if (thousands > 0) parts.push(thousands === 1 ? "mille" : `${frUnderThousand(thousands)} mille`);
+  if (rem > 0) parts.push(frUnderThousand(rem));
+  return neg ? `moins ${parts.join(" ")}` : parts.join(" ");
+}
+
 function readDigits(digits: string, lang: string): string {
-  const fn = lang === "tr" ? numberToTurkish : numberToEnglish;
-  return digits.split("").map((d) => fn(Number(d))).join(" ");
+  return digits.split("").map((d) => speakInteger(Number(d), lang)).join(" ");
 }
 
 function speakInteger(n: number, lang: string): string {
   if (lang === "tr") return numberToTurkish(n);
+  if (lang === "az") return numberToAzerbaijani(n);
+  if (lang === "de") return numberToGerman(n);
+  if (lang === "es") return numberToSpanish(n);
+  if (lang === "fr") return numberToFrench(n);
   return numberToEnglish(n);
+}
+
+function getMonthsForLang(lang: string): readonly string[] {
+  if (lang === "tr") return TR_MONTHS;
+  if (lang === "az") return AZ_MONTHS;
+  if (lang === "de") return DE_MONTHS;
+  if (lang === "es") return ES_MONTHS;
+  if (lang === "fr") return FR_MONTHS;
+  return EN_MONTHS;
 }
 
 // ─── Abbreviations ──────────────────────────────────────────────────────────
@@ -164,6 +372,15 @@ const ABBREVIATIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
     "dk.": "dakika",
     "sn.": "saniye",
     "TL": "Türk lirası",
+  },
+  az: {
+    "Dr.": "Doktor",
+    "Prof.": "Professor",
+    "və s.": "və sair",
+    "məs.": "məsələn",
+    "AZN": "manat",
+    "dəq.": "dəqiqə",
+    "san.": "saniyə",
   },
   en: {
     "Dr.": "Doctor",
@@ -306,14 +523,14 @@ export function normalizeForSpeech(
       const monthIdx = Number(mo);
       const day = Number(d);
       if (monthIdx < 1 || monthIdx > 12 || day < 1 || day > 31) return m;
-      const months = detected === "tr" ? TR_MONTHS : EN_MONTHS;
+      const months = getMonthsForLang(detected);
       return `${speakInteger(day, detected)} ${months[monthIdx]} ${speakInteger(Number(y), detected)}`;
     });
     text = text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y: string, mo: string, d: string) => {
       const monthIdx = Number(mo);
       const day = Number(d);
       if (monthIdx < 1 || monthIdx > 12 || day < 1 || day > 31) return m;
-      const months = detected === "tr" ? TR_MONTHS : EN_MONTHS;
+      const months = getMonthsForLang(detected);
       return `${speakInteger(day, detected)} ${months[monthIdx]} ${speakInteger(Number(y), detected)}`;
     });
 
@@ -321,9 +538,19 @@ export function normalizeForSpeech(
     text = text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_m, hStr: string, mStr: string) => {
       const h = Number(hStr);
       const min = Number(mStr);
-      if (detected === "tr") {
-        if (min === 0) return `${numberToTurkish(h)} sıfır sıfır`;
-        return `${numberToTurkish(h)} ${min < 10 ? `sıfır ${numberToTurkish(min)}` : numberToTurkish(min)}`;
+      if (detected === "tr" || detected === "az") {
+        if (min === 0) return `${speakInteger(h, detected)} sıfır sıfır`;
+        return `${speakInteger(h, detected)} ${min < 10 ? `sıfır ${speakInteger(min, detected)}` : speakInteger(min, detected)}`;
+      }
+      if (detected === "de") {
+        return min === 0 ? `${numberToGerman(h)} Uhr` : `${numberToGerman(h)} Uhr ${numberToGerman(min)}`;
+      }
+      if (detected === "fr") {
+        const hWord = h === 1 ? "une heure" : `${numberToFrench(h)} heures`;
+        return min === 0 ? hWord : `${hWord} ${numberToFrench(min)}`;
+      }
+      if (detected === "es") {
+        return min === 0 ? `${numberToSpanish(h)} en punto` : `${numberToSpanish(h)} y ${numberToSpanish(min)}`;
       }
       const period = h >= 12 ? "PM" : "AM";
       const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -371,6 +598,54 @@ export function normalizeForSpeech(
       text = text.replace(/(?<![\p{L}_])\b(\d{1,12})\b(?![\p{L}_])/gu, (_m, n: string) =>
         numberToTurkish(Number(n)),
       );
+    } else if (detected === "az" || detected === "de" || detected === "es" || detected === "fr") {
+      const decWord = detected === "az" ? "tam" : detected === "de" ? "Komma" : detected === "es" ? "coma" : "virgule";
+      const pctWord = detected === "az" ? "faiz" : detected === "de" ? "Prozent" : detected === "es" ? "por ciento" : "pour cent";
+      const curTable: Record<string, Record<string, [string, string]>> = {
+        az: { "₼": ["manat", "qəpik"], "$": ["dollar", "sent"], "€": ["avro", "sent"], "₺": ["lirə", "quruş"] },
+        de: { "€": ["Euro", "Cent"], "$": ["Dollar", "Cent"], "£": ["Pfund", "Pence"] },
+        es: { "€": ["euros", "céntimos"], "$": ["dólares", "centavos"], "£": ["libras", "peniques"] },
+        fr: { "€": ["euros", "centimes"], "$": ["dollars", "cents"], "£": ["livres", "pence"] },
+      };
+      const curMap = curTable[detected]!;
+      text = text.replace(/([₼€$£₺])\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/g, (_m, sym: string, whole: string, frac?: string) => {
+        const [unit, sub] = curMap[sym] ?? ["Euro", "Cent"];
+        const w = Number(whole.replace(/\./g, ""));
+        const base = `${speakInteger(w, detected)} ${unit}`;
+        if (frac && Number(frac) > 0) {
+          return `${base} ${speakInteger(Number(frac.padEnd(2, "0")), detected)} ${sub}`;
+        }
+        return base;
+      });
+      text = text.replace(/\b(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?\s*([₼€$£₺])/g, (_m, whole: string, frac: string | undefined, sym: string) => {
+        const [unit, sub] = curMap[sym] ?? ["Euro", "Cent"];
+        const w = Number(whole.replace(/\./g, ""));
+        const base = `${speakInteger(w, detected)} ${unit}`;
+        if (frac && Number(frac) > 0) {
+          return `${base} ${speakInteger(Number(frac.padEnd(2, "0")), detected)} ${sub}`;
+        }
+        return base;
+      });
+      text = text.replace(/\b(\d+)(?:[,.](\d+))?\s*%/g, (_m, w: string, frac?: string) =>
+        frac
+          ? `${speakInteger(Number(w), detected)} ${decWord} ${readDigits(frac, detected)} ${pctWord}`
+          : `${speakInteger(Number(w), detected)} ${pctWord}`,
+      );
+      text = text.replace(/%\s*(\d+)(?:[,.](\d+))?/g, (_m, w: string, frac?: string) =>
+        frac
+          ? `${speakInteger(Number(w), detected)} ${decWord} ${readDigits(frac, detected)} ${pctWord}`
+          : `${speakInteger(Number(w), detected)} ${pctWord}`,
+      );
+      text = text.replace(/\b(\d{1,3}(?:\.\d{3})+)(?:,(\d+))?\b/g, (_m, whole: string, frac?: string) => {
+        const w = speakInteger(Number(whole.replace(/\./g, "")), detected);
+        return frac ? `${w} ${decWord} ${readDigits(frac, detected)}` : w;
+      });
+      text = text.replace(/\b(\d+)[,.](\d+)\b/g, (_m, w: string, frac: string) =>
+        `${speakInteger(Number(w), detected)} ${decWord} ${readDigits(frac, detected)}`,
+      );
+      text = text.replace(/(?<![\p{L}_])\b(\d{1,12})\b(?![\p{L}_])/gu, (_m, n: string) =>
+        speakInteger(Number(n), detected),
+      );
     } else {
       // English currencies: $1,250.50 / €50 / £20
       const currencyMap: Record<string, [string, string]> = {
@@ -414,16 +689,20 @@ export function normalizeForSpeech(
     return text;
   }
 
-  if (expandNumbers && (detected === "tr" || detected === "en")) {
+  if (expandNumbers && (detected === "tr" || detected === "en" || detected === "az" || detected === "de" || detected === "es" || detected === "fr")) {
     const before = text;
-    // Keep suffixes separate until the complete date, time or number has been spoken.
-    const parts = detected === "tr" ? text.split(/(?<=\d)(['’][a-zçğıöşü]+)/u) : [text];
+    // Keep Turkish/Azerbaijani suffixes separate until the complete date, time or number has been spoken.
+    const parts =
+      detected === "tr"
+        ? text.split(/(?<=\d)(['’][a-zçğıöşü]+)/u)
+        : detected === "az"
+          ? text.split(/(?<=\d)(['’-][a-zçəğıöşü]+)/u)
+          : [text];
     for (let i = 0; i < parts.length; i += 2) {
       let words = expandNumericText(parts[i]!);
       const suffix = parts[i + 1];
       if (suffix && /\p{L}$/u.test(words)) {
-        // dört becomes dörd before a vowel: 4'ü -> dördü, but 4'te -> dörtte.
-        if (/^['’][aeıioöuü]/u.test(suffix)) words = words.replace(/dört$/, "dörd");
+        if (detected === "tr" && /^['’][aeıioöuü]/u.test(suffix)) words = words.replace(/dört$/, "dörd");
         parts[i + 1] = suffix.slice(1);
       }
       parts[i] = words;

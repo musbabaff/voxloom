@@ -6,9 +6,13 @@ import { dubSubtitles } from "./dubbing.js";
 import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { podifySource } from "./podify.js";
+import { listPullableVoices, listPulledModels, pullVoiceModel } from "./pull.js";
 import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { ELEVENLABS_VOICE_ALIASES, listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
+import { encodeAlaw, encodeMulaw, encodePcm16, getAudioContentType } from "./wav.js";
+import { attachVoxLoomWebSocket } from "./ws.js";
+import { resamplePcm } from "./dsp.js";
 
 export interface VoxLoomServerOptions {
   readonly engine?: VoxLoom;
@@ -152,9 +156,11 @@ export function createVoxLoomServer(options: VoxLoomServerOptions = {}): Server 
   const engine = options.engine ?? new VoxLoom();
   const maxBodyBytes = options.maxBodyBytes ?? MAX_DEFAULT_BODY_BYTES;
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     void handleRequest(req, res, engine, maxBodyBytes);
   });
+  attachVoxLoomWebSocket(server, engine);
+  return server;
 }
 
 async function handleRequest(
@@ -186,10 +192,32 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.6.0",
+        version: "0.7.0",
         voices: VOICE_CATALOG.length,
+        websocket: "/v1/text-to-speech/:voice_id/stream-input",
         cache: engine.getCacheStats() ?? null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && path === "/v1/models") {
+      const installed = await listPulledModels();
+      sendJson(res, 200, {
+        installed,
+        pullableCount: listPullableVoices().length,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/models/pull") {
+      const body = await readJsonBody(req, maxBodyBytes);
+      const voice = typeof body["voice"] === "string" ? body["voice"] : "";
+      if (!voice.trim()) {
+        sendJson(res, 400, { error: { message: "Field 'voice' (e.g. 'tr_fahrettin') is required." } });
+        return;
+      }
+      const resPull = await pullVoiceModel(voice, { force: body["force"] === true });
+      sendJson(res, 200, resPull);
       return;
     }
 
@@ -381,21 +409,45 @@ async function handleRequest(
       const exaggeration = typeof settings["style"] === "number" ? settings["style"] : undefined;
       const lang = typeof body["language_code"] === "string" ? body["language_code"] : "auto";
       const outFmt = (url.searchParams.get("output_format") ?? "").toLowerCase();
-      const format: AudioFormat = outFmt.startsWith("pcm_") ? "pcm" : "wav";
+      const format: AudioFormat = outFmt.startsWith("ulaw") || outFmt === "mulaw"
+        ? "mulaw"
+        : outFmt.startsWith("alaw")
+          ? "alaw"
+          : outFmt.startsWith("pcm")
+            ? "pcm"
+            : outFmt.startsWith("mp3")
+              ? "mp3"
+              : outFmt.startsWith("opus")
+                ? "opus"
+                : "wav";
+      const sampleRate = outFmt.startsWith("ulaw_8000") || outFmt.startsWith("alaw_8000")
+        ? 8000
+        : outFmt.startsWith("pcm_")
+          ? Number(outFmt.slice(4)) || undefined
+          : undefined;
 
       if (subRoute === "stream") {
         res.statusCode = 200;
-        res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
+        res.setHeader("Content-Type", getAudioContentType(format));
         res.setHeader("Transfer-Encoding", "chunked");
         res.setHeader("X-VoxLoom-Compat", "elevenlabs");
-        for await (const chunk of engine.stream({ text, voice: voiceParam, lang, speed, exaggeration })) {
-          res.write(Buffer.from(chunk.wav));
+        res.setHeader("X-VoxLoom-Stream", "chunked");
+        for await (const chunk of engine.stream({ text, voice: voiceParam, lang, speed, exaggeration, sampleRate })) {
+          const outBytes =
+            format === "pcm"
+              ? encodePcm16(chunk.pcm)
+              : format === "mulaw"
+                ? encodeMulaw(chunk.sampleRate === 8000 ? chunk.pcm : resamplePcm(chunk.pcm, chunk.sampleRate, 8000))
+                : format === "alaw"
+                  ? encodeAlaw(chunk.sampleRate === 8000 ? chunk.pcm : resamplePcm(chunk.pcm, chunk.sampleRate, 8000))
+                  : chunk.wav;
+          res.write(Buffer.from(outBytes));
         }
         res.end();
         return;
       }
 
-      const result = await engine.speak({ text, voice: voiceParam, lang, speed, exaggeration, format });
+      const result = await engine.speak({ text, voice: voiceParam, lang, speed, exaggeration, format, sampleRate });
 
       if (subRoute === "with-timestamps") {
         const visemes = generateVisemes(result.normalizedText, result.pcm, result.sampleRate, result.timestamps);
@@ -422,7 +474,7 @@ async function handleRequest(
       }
 
       res.statusCode = 200;
-      res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
+      res.setHeader("Content-Type", getAudioContentType(format));
       res.setHeader("Content-Length", result.audio.byteLength);
       res.setHeader("X-VoxLoom-Compat", "elevenlabs");
       res.setHeader("X-VoxLoom-Voice", result.voice);
@@ -446,7 +498,20 @@ async function handleRequest(
       const speed = typeof body["speed"] === "number" ? body["speed"] : undefined;
       const rawFmt = typeof body["response_format"] === "string" ? body["response_format"].toLowerCase() : "wav";
       const wantJson = rawFmt === "json" || url.searchParams.get("timestamps") === "true";
-      const format: AudioFormat = rawFmt === "pcm" ? "pcm" : "wav";
+      const wantStream = body["stream"] === true || url.searchParams.get("stream") === "true";
+      const format: AudioFormat =
+        rawFmt === "pcm"
+          ? "pcm"
+          : rawFmt === "mulaw" || rawFmt === "ulaw"
+            ? "mulaw"
+            : rawFmt === "alaw"
+              ? "alaw"
+              : rawFmt === "mp3"
+                ? "mp3"
+                : rawFmt === "opus" || rawFmt === "ogg"
+                  ? "opus"
+                  : "wav";
+      const sampleRate = typeof body["sample_rate"] === "number" ? body["sample_rate"] : undefined;
       const masterBool = typeof body["master"] === "boolean" ? body["master"] : true;
       const profile = typeof body["profile"] === "string" ? (body["profile"] as MasteringProfile) : undefined;
       const master = masterBool ? (profile ? { enabled: true, profile } : true) : false;
@@ -463,9 +528,43 @@ async function handleRequest(
       const cfgWeight = typeof body["cfg_weight"] === "number" ? body["cfg_weight"] : undefined;
       const referenceAudio = typeof body["reference_audio"] === "string" ? body["reference_audio"] : undefined;
 
+      if (wantStream && !dialogue && !wantJson) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", getAudioContentType(format));
+        res.setHeader("Transfer-Encoding", "chunked");
+        res.setHeader("X-VoxLoom-Stream", "chunked");
+        for await (const chunk of engine.stream({
+          text: input,
+          voice,
+          lang,
+          speed,
+          master,
+          normalize,
+          sampleRate,
+          lexicon,
+          instruct,
+          emotion,
+          exaggeration,
+          cfgWeight,
+          referenceAudio,
+        })) {
+          const outBytes =
+            format === "pcm"
+              ? encodePcm16(chunk.pcm)
+              : format === "mulaw"
+                ? encodeMulaw(chunk.sampleRate === 8000 ? chunk.pcm : resamplePcm(chunk.pcm, chunk.sampleRate, 8000))
+                : format === "alaw"
+                  ? encodeAlaw(chunk.sampleRate === 8000 ? chunk.pcm : resamplePcm(chunk.pcm, chunk.sampleRate, 8000))
+                  : chunk.wav;
+          res.write(Buffer.from(outBytes));
+        }
+        res.end();
+        return;
+      }
+
       const result = dialogue
         ? await engine.dialogue(input, { lang, speed, format, master, normalize, stereo, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio })
-        : await engine.speak({ text: input, voice, lang, speed, format, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
+        : await engine.speak({ text: input, voice, lang, speed, format, sampleRate, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
 
       if (wantJson) {
         const wantVisemes = body["visemes"] === true || url.searchParams.get("visemes") === "true";
@@ -489,7 +588,7 @@ async function handleRequest(
       }
 
       res.statusCode = 200;
-      res.setHeader("Content-Type", format === "pcm" ? "audio/pcm" : "audio/wav");
+      res.setHeader("Content-Type", getAudioContentType(format));
       res.setHeader("Content-Length", result.audio.byteLength);
       res.setHeader("X-VoxLoom-Voice", result.voice);
       res.setHeader("X-VoxLoom-Lang", result.lang);
@@ -539,6 +638,7 @@ export async function startVoxLoomServer(
     url: `http://${host}:${boundPort}`,
     close: () =>
       new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((err) => (err ? reject(err) : resolve()));
       }),
   };

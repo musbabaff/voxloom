@@ -16,6 +16,7 @@ import {
 } from "./dsp.js";
 import { detectLanguage } from "./lang.js";
 import { normalizeSpeechText } from "./normalizer.js";
+import { getDefaultModelsDir } from "./pull.js";
 import { buildSubtitleCues, formatSrt, formatVtt, type TimedSpeechSegment } from "./subtitles.js";
 import type {
   AudioBufferData,
@@ -30,7 +31,7 @@ import type {
   VoiceBlendComponent,
 } from "./types.js";
 import { getVoice, resolveVoice } from "./voices.js";
-import { decodePcm16, decodeWav, encodePcm16, encodeStereoWav, encodeWav } from "./wav.js";
+import { decodePcm16, decodeWav, encodeAlaw, encodeMulaw, encodePcm16, encodeStereoWav, encodeWav, transcodeWavWithFfmpeg } from "./wav.js";
 
 /**
  * Linearly interpolates multiple 256-float latent speaker style tensors
@@ -177,13 +178,19 @@ export class PiperBackend implements TtsBackend {
     if (voiceId.endsWith(".onnx")) return { path: voiceId, sampleRate };
 
     const modelName = spec?.modelId ?? voiceId;
-    const candidate = join(this.modelsDir, `${modelName}.onnx`);
-    if (!existsSync(candidate)) {
-      throw new Error(
-        `Piper voice model not found at '${candidate}'. Download ${modelName}.onnx and ${modelName}.onnx.json from https://huggingface.co/rhasspy/piper-voices into '${this.modelsDir}' (or set VOXLOOM_PIPER_DIR).`,
-      );
+    const candidates = [
+      join(this.modelsDir, `${modelName}.onnx`),
+      join(getDefaultModelsDir(), `${modelName}.onnx`),
+      join("./models", `${modelName}.onnx`),
+    ];
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) {
+        return { path: candidate, sampleRate };
+      }
     }
-    return { path: candidate, sampleRate };
+    throw new Error(
+      `Piper voice model not found for '${voiceId}' (${modelName}.onnx). Run 'npx voxloom pull ${voiceId}' to download it automatically into '${getDefaultModelsDir()}'.`,
+    );
   }
 
   public async synthesizeChunk(params: {
@@ -750,7 +757,23 @@ export class VoxLoom {
 
     const stitched = stitchSegments(segments, outputRate, masterCfg);
     const mastered = masterAudio(stitched, outputRate, masterCfg);
-    const audio = format === "pcm" ? encodePcm16(mastered.samples) : encodeWav(mastered.samples, outputRate);
+    let finalSamples = mastered.samples;
+    let finalRate = outputRate;
+    let audio: Uint8Array;
+    if (format === "pcm") {
+      audio = encodePcm16(finalSamples);
+    } else if (format === "mulaw" || format === "alaw") {
+      const targetRate = request.sampleRate ?? 8000;
+      if (finalRate !== targetRate) {
+        finalSamples = resamplePcm(finalSamples, finalRate, targetRate);
+        finalRate = targetRate;
+      }
+      audio = format === "mulaw" ? encodeMulaw(finalSamples) : encodeAlaw(finalSamples);
+    } else if (format === "mp3" || format === "opus") {
+      audio = await transcodeWavWithFfmpeg(encodeWav(finalSamples, finalRate), format);
+    } else {
+      audio = encodeWav(finalSamples, finalRate);
+    }
 
     // Build sample-accurate subtitle cues
     const timedSegments: TimedSpeechSegment[] = [];
@@ -771,8 +794,8 @@ export class VoxLoom {
 
     const result: SynthesisResult = {
       audio,
-      pcm: mastered.samples,
-      sampleRate: outputRate,
+      pcm: finalSamples,
+      sampleRate: finalRate,
       format,
       voice: resolved.voiceId,
       lang: norm.lang,

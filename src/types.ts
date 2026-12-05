@@ -11,7 +11,7 @@ export type MasteringProfile = "warm" | "broadcast" | "intimate" | "natural" | "
 
 export type ExpressiveStyle = "neutral" | "whisper" | "excited" | "calm";
 
-export type AudioFormat = "wav" | "pcm";
+export type AudioFormat = "wav" | "pcm" | "mulaw" | "alaw" | "mp3" | "opus";
 
 export type VoiceGender = "female" | "male" | "neutral";
 

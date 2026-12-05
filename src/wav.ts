@@ -1,4 +1,5 @@
-import type { AudioBufferData } from "./types.js";
+import { spawn } from "node:child_process";
+import type { AudioBufferData, AudioFormat } from "./types.js";
 
 /**
  * Encodes mono Float32 PCM samples (-1.0..+1.0) into a standard RIFF/WAVE
@@ -200,6 +201,152 @@ export function decodePcm16(bytes: Uint8Array): Float32Array {
     out[i] = view.getInt16(i * 2, true) / 0x8000;
   }
   return out;
+}
+
+// ─── ITU-T G.711 µ-law & A-law Telephony Codecs (Twilio / SIP / Asterisk) ───
+
+const MULAW_BIAS = 0x84;
+const MULAW_CLIP = 32635;
+
+/** Encodes normalized Float32 PCM samples into ITU-T G.711 µ-law bytes (1 byte/sample). */
+export function encodeMulaw(samples: Float32Array): Uint8Array {
+  const out = new Uint8Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i] ?? 0));
+    let pcm = Math.round(clamped * 32767);
+    let sign = 0;
+    if (pcm < 0) {
+      sign = 0x80;
+      pcm = -pcm;
+    }
+    if (pcm > MULAW_CLIP) pcm = MULAW_CLIP;
+    pcm += MULAW_BIAS;
+    let exponent = 7;
+    for (let expMask = 0x4000; (pcm & expMask) === 0 && exponent > 0; expMask >>= 1) {
+      exponent -= 1;
+    }
+    const mantissa = (pcm >> (exponent + 3)) & 0x0f;
+    out[i] = ~(sign | (exponent << 4) | mantissa) & 0xff;
+  }
+  return out;
+}
+
+/** Decodes ITU-T G.711 µ-law bytes back into normalized Float32 samples. */
+export function decodeMulaw(bytes: Uint8Array): Float32Array {
+  const out = new Float32Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    const u = ~(bytes[i] ?? 0) & 0xff;
+    const sign = u & 0x80;
+    const exponent = (u >> 4) & 0x07;
+    const mantissa = u & 0x0f;
+    let mag = ((mantissa << 3) + MULAW_BIAS) << exponent;
+    mag -= MULAW_BIAS;
+    out[i] = (sign ? -mag : mag) / 32768;
+  }
+  return out;
+}
+
+/** Encodes normalized Float32 PCM samples into ITU-T G.711 A-law bytes (1 byte/sample). */
+export function encodeAlaw(samples: Float32Array): Uint8Array {
+  const out = new Uint8Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i] ?? 0));
+    let pcm = Math.round(clamped * 32767);
+    let sign = 0x00;
+    if (pcm < 0) {
+      sign = 0x80;
+      pcm = -pcm - 1;
+    }
+    if (pcm > 32767) pcm = 32767;
+    let alaw: number;
+    if (pcm >= 256) {
+      let exponent = 7;
+      for (let mask = 0x4000; (pcm & mask) === 0 && exponent > 1; mask >>= 1) {
+        exponent -= 1;
+      }
+      const mantissa = (pcm >> (exponent + 3)) & 0x0f;
+      alaw = (exponent << 4) | mantissa;
+    } else {
+      alaw = pcm >> 4;
+    }
+    out[i] = (alaw | sign) ^ 0x55;
+  }
+  return out;
+}
+
+/** Decodes ITU-T G.711 A-law bytes back into normalized Float32 samples. */
+export function decodeAlaw(bytes: Uint8Array): Float32Array {
+  const out = new Float32Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    const a = (bytes[i] ?? 0) ^ 0x55;
+    const sign = a & 0x80;
+    const exponent = (a >> 4) & 0x07;
+    const mantissa = a & 0x0f;
+    const mag =
+      exponent === 0
+        ? (mantissa << 4) + 8
+        : ((mantissa << 4) + 0x108) << (exponent - 1);
+    out[i] = (sign ? -mag : mag) / 32768;
+  }
+  return out;
+}
+
+/**
+ * Optional zero-dependency ffmpeg pipe transcoder for MP3 / Ogg Opus
+ * (Telegram & WhatsApp voice notes). Fails cleanly with an actionable error if
+ * `ffmpeg` is not available on PATH.
+ */
+export async function transcodeWavWithFfmpeg(
+  wavBytes: Uint8Array,
+  target: "mp3" | "opus",
+  ffmpegBin = process.env["FFMPEG_BIN"] ?? "ffmpeg",
+): Promise<Uint8Array> {
+  const args =
+    target === "mp3"
+      ? ["-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0", "-c:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", "pipe:1"]
+      : ["-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0", "-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "pipe:1"];
+
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const child = spawn(ffmpegBin, args, { stdio: ["pipe", "pipe", "pipe"] });
+    const chunks: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    child.stdout.on("data", (c: Buffer) => chunks.push(c));
+    child.stderr.on("data", (c: Buffer) => stderr.push(c));
+    child.on("error", (err) => {
+      reject(
+        new Error(
+          `Format '${target}' requires 'ffmpeg' on PATH (or set FFMPEG_BIN): ${err.message}. Use 'wav', 'pcm', 'mulaw', or 'alaw' for zero-dependency encoding.`,
+        ),
+      );
+    });
+    child.on("close", (code) => {
+      if (code !== 0) {
+        reject(new Error(`ffmpeg exited with code ${String(code)}: ${Buffer.concat(stderr).toString("utf8").trim()}`));
+        return;
+      }
+      resolve(new Uint8Array(Buffer.concat(chunks)));
+    });
+    child.stdin.write(Buffer.from(wavBytes));
+    child.stdin.end();
+  });
+}
+
+/** Returns MIME content-type for any supported VoxLoom output audio format. */
+export function getAudioContentType(format: AudioFormat): string {
+  switch (format) {
+    case "pcm":
+      return "audio/pcm";
+    case "mulaw":
+      return "audio/basic";
+    case "alaw":
+      return "audio/alaw";
+    case "mp3":
+      return "audio/mpeg";
+    case "opus":
+      return "audio/ogg; codecs=opus";
+    default:
+      return "audio/wav";
+  }
 }
 
 function writeAscii(view: DataView, offset: number, text: string): void {

@@ -15,6 +15,8 @@ export * from "./dubbing.js";
 export * from "./podify.js";
 export * from "./visemes.js";
 export * from "./hooks.js";
+export * from "./pull.js";
+export * from "./ws.js";
 export * from "./doctor.js";
 export * from "./server.js";
 export * from "./mcp.js";

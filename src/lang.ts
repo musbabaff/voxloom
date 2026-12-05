@@ -11,6 +11,10 @@ const STOPWORDS: Readonly<Record<string, readonly string[]>> = {
     "sen", "biz", "siz", "merhaba", "evet", "hayır", "nasıl", "neden", "şimdi",
     "burada", "yap", "ediyor", "oldu", "olacak", "değil", "var", "yok", "türkçe",
   ],
+  az: [
+    "və", "üçün", "ilə", "necə", "salam", "təşəkkür", "azərbaycan", "manat",
+    "bəli", "xeyr", "mən", "sən", "indi", "burada", "yaxşı", "çox", "qəpik", "faiz",
+  ],
   en: [
     "the", "and", "that", "have", "for", "not", "with", "you", "this", "but",
     "his", "from", "they", "say", "she", "will", "would", "there", "their",
@@ -102,10 +106,12 @@ export function detectLanguage(text: string): LanguageDetection {
   const scores: Record<string, number> = {};
   for (const lang of Object.keys(STOPWORDS)) scores[lang] = 0;
 
-  // Turkish-distinctive diacritics (strong signal)
+  // Turkish & Azerbaijani distinctive diacritics
+  const azExclusive = (sample.match(/[əƏ]/g) ?? []).length;
   const trExclusive = (sample.match(/[ğĞıİşŞ]/g) ?? []).length;
   const trShared = (sample.match(/[çÇöÖüÜ]/g) ?? []).length;
-  scores.tr = (scores.tr ?? 0) + trExclusive * 4.5 + trShared * 0.7;
+  scores.az = (scores.az ?? 0) + azExclusive * 6 + (sample.includes("₼") ? 6 : 0);
+  scores.tr = (scores.tr ?? 0) + (azExclusive > 0 ? trExclusive * 0.6 : trExclusive * 4.5) + trShared * 0.7;
 
   // German, Spanish, French, Portuguese, Polish, Swedish diacritics
   scores.de = (scores.de ?? 0) + (sample.match(/[ßäÄ]/g) ?? []).length * 4 + (sample.match(/[öÖüÜ]/g) ?? []).length * 1.2;
