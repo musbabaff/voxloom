@@ -1,6 +1,6 @@
 {
   "name": "voxloom",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "Replace ElevenLabs & OpenAI TTS with 1 line of code: open-weight multilingual TTS engine, -16 LUFS vocal mastering DSP, WSOLA SRT video dubbing, NotebookLM-style stereo podify, lip-sync visemes, coding-agent voice hooks, MCP server, and 6-language Browser WebGPU studio.",
   "license": "MIT",
   "author": "Mustafa Babayev <musbabaff@users.noreply.github.com>",
@@ -94,6 +94,10 @@
     "./recipes": {
       "types": "./dist/recipes.d.ts",
       "import": "./dist/recipes.js"
+    },
+    "./bench": {
+      "types": "./dist/bench.d.ts",
+      "import": "./dist/bench.js"
     },
     "./server": {
       "types": "./dist/server.d.ts",

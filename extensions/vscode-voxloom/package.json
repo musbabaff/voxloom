@@ -1,0 +1,55 @@
+{
+  "name": "voxloom-vscode",
+  "displayName": "VoxLoom Natural Speech Reader",
+  "description": "Read selected code comments, docs, or agent summaries aloud using your local open-weight VoxLoom TTS server ($0/mo).",
+  "version": "1.0.0",
+  "publisher": "musbabaff",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onCommand:voxloom.speakSelection", "onCommand:voxloom.openStudio"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "voxloom.speakSelection",
+        "title": "VoxLoom: Speak Selected Text Aloud"
+      },
+      {
+        "command": "voxloom.openStudio",
+        "title": "VoxLoom: Open Live Browser Studio"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "voxloom.speakSelection",
+        "key": "ctrl+alt+v",
+        "mac": "cmd+alt+v",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "VoxLoom",
+      "properties": {
+        "voxloom.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8880",
+          "description": "Local or Hugging Face Space VoxLoom speech server URL."
+        },
+        "voxloom.voice": {
+          "type": "string",
+          "default": "tr_fahrettin",
+          "description": "Default VoxLoom voice ID (e.g. tr_fahrettin, af_heart, qwen3_turkish)."
+        },
+        "voxloom.profile": {
+          "type": "string",
+          "default": "warm",
+          "enum": ["warm", "intimate", "broadcast", "natural", "raw"],
+          "description": "Studio vocal mastering profile."
+        }
+      }
+    }
+  }
+}

@@ -1,179 +1,81 @@
-# VoxLoom
+# VoxLoom v1.0.0
 
 [![CI](https://github.com/musbabaff/voxloom/actions/workflows/ci.yml/badge.svg)](https://github.com/musbabaff/voxloom/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/voxloom.svg)](https://www.npmjs.com/package/voxloom)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111316.svg)](./LICENSE)
-[![Live Studio](https://img.shields.io/badge/Live_Studio-Multi--Page_Console-D64118.svg)](https://musbabaff.github.io/voxloom/)
+[![Live Studio](https://img.shields.io/badge/Live_Studio-v1.0.0_Console-C93810.svg)](https://musbabaff.github.io/voxloom/)
 
-**Replace ElevenLabs & OpenAI TTS with 1 line of code (`baseURL: http://127.0.0.1:8880`) — `$0/mo`, local-first, MIT, zero runtime npm dependencies.**
+**Replace ElevenLabs, OpenAI TTS, Voice Isolator & Cloud Dubbing with 1 line of code (`baseURL: http://127.0.0.1:8880`) — `$0/mo`, local-first, MIT, zero runtime npm dependencies.**
 
-VoxLoom is a studio-realistic multilingual open-weight TTS engine, spoken-text prosody & lexicon normalizer, pure-TypeScript vocal mastering DSP (`-16 LUFS`, dynamic de-esser, vocal-booth ambience, WSOLA time-stretching), ElevenLabs & OpenAI drop-in API server, WSOLA SRT video dubbing engine, NotebookLM-style article-to-podcast generator, Oculus/Unity/Godot lip-sync viseme generator, coding-agent voice hook installer, MCP server, Chrome Natural Reader extension, and a 6-language (`EN`, `TR`, `AZ`, `DE`, `ES`, `FR`) multi-page Browser WebGPU/WASM Broadcast Studio.
+VoxLoom v1.0.0 is a complete open-weight voice platform: **76 open-weight voices**, **6-language spoken-text normalizer (`TR`, `EN`, `AZ`, `DE`, `ES`, `FR`)**, **DSP v3 studio mastering + Voice Isolator + 5 acoustic environments**, **Auto-Prosody Director**, **ElevenLabs HTTP + Bidirectional RFC 6455 WebSocket + OpenAI Chunked Streaming**, **G.711 µ-law/A-law telephony codecs**, **`voxloom pull` model downloader**, **WSOLA SRT video dubbing + single-file `.webm` muxer**, **NotebookLM-style stereo Podify**, **Multitrack DAW + 8 procedural SFX**, **OBS/Twitch transparent lip-sync overlay**, **Python SDK + LiveKit adapter**, **Discord & Telegram bots**, **VS Code & Chrome extensions**, and a **6-language dark/light Browser WebGPU Studio**.
 
 - **[Overview & Quick Audition →](https://musbabaff.github.io/voxloom/)**
-- **[Voice Studio (TTS, 256-D Latent Blending, 5s Mic Cloning, Live Voice Agent, 9:16 Shorts Export) →](https://musbabaff.github.io/voxloom/studio.html)**
-- **[Dubbing & Podify Suite (WSOLA SRT Video Dubber, NotebookLM Stereo Podcast, Blind A/B Arena) →](https://musbabaff.github.io/voxloom/dubbing.html)**
-- **[71-Voice Catalog & 4-Stage Mastering Bench →](https://musbabaff.github.io/voxloom/voices.html)**
-- **[Full API, CLI, Hooks & Docker Reference →](https://musbabaff.github.io/voxloom/api.html)**
+- **[Voice Studio (TTS, Recipes, Environments, Voice Isolator, 256-D Blending, 5s Cloning, Barge-In Voice Agent, 9:16 Shorts) →](https://musbabaff.github.io/voxloom/studio.html)**
+- **[Dubbing, Podify, Multitrack DAW+SFX & Blind Arena →](https://musbabaff.github.io/voxloom/dubbing.html)**
+- **[76-Voice Catalog & 4-Stage Mastering Bench →](https://musbabaff.github.io/voxloom/voices.html)**
+- **[OBS Studio / Twitch Transparent Lip-Sync Overlay →](https://musbabaff.github.io/voxloom/overlay.html)**
+- **[Full API, WebSocket, CLI, Python SDK & Bots Reference →](https://musbabaff.github.io/voxloom/api.html)**
 
 ![VoxLoom Studio Preview](./docs/og.png)
 
 ---
 
-## Why default TTS sounds robotic (and how VoxLoom fixes it)
+## Everything Included in v1.0.0
 
-Most "AI voice" failures happen *before* and *after* the neural model:
-
-1. **Raw symbols go straight to the model** (`₺1.250,50`, `14:30'da`, `%85'si`, `v2.4.1`, `Dr.`, `K8s`, Markdown links, SSML `<break/>`). VoxLoom normalizes raw text into natural spoken prose in Turkish and English while preserving explicit `[pause 350ms]`, `[breath]`, `[sigh]`, `[laugh]`, and `[whisper]` cues.
-2. **Long sentences wobble or rush.** VoxLoom splits input at abbreviation-safe sentence and clause boundaries with calibrated punctuation pause timing (`145 ms` clauses, `300 ms` sentences, `540 ms` paragraphs) and includes `createStreamingChunker()` for token-by-token LLM streams.
-3. **Abrupt digital silence, metallic AI shimmer & erratic loudness.** Every chunk gets `10 ms` Hann raised-cosine fades, `-62 dBFS` pink-filtered studio room tone during pauses, shaped breath/sigh/laugh envelopes, close-mic vocal warmth EQ, split-band `5.4–8.8 kHz` dynamic de-essing, `2.4:1` RMS vocal compression, vocal-booth early reflections, ITU-R BS.1770 **`-16.0 LUFS`** normalization, and **`-1.0 dBTP`** peak limiting in pure TypeScript.
-
----
-
-## Highlights (v0.6.0)
-
-| Capability | CLI / API / Browser |
+| Pillar | Capabilities |
 |---|---|
-| **ElevenLabs 1-Line Drop-In Server** | `POST /v1/text-to-speech/:voice_id`, `/stream`, `/with-timestamps`, `GET /v1/voices` (maps `Rachel`, `Adam`, `Bella`, `Antoni`, `Elli`, `Josh`, etc. automatically) |
-| **OpenAI Drop-In + SSE Streaming** | `POST /v1/audio/speech` + low-latency chunked `POST /v1/audio/stream` with SHA-256 disk/RAM LRU cache |
-| **WSOLA SRT / VTT Video Dubbing** | `npx voxloom dub captions.srt --voice tr_fahrettin --out dubbed.wav` or drag-and-drop in Browser Dubbing Studio (pitch-preserving WSOLA time-stretch fits every subtitle slot) |
-| **NotebookLM-Style Stereo Podify** | `npx voxloom podify https://example.com/post --stereo --out podcast.wav --srt podcast.srt` (offline deterministic OR local Ollama/OpenAI `--llm-url`) |
-| **9:16 Vertical Shorts / Reels Video Export** | Export broadcast-mastered talking `.webm` clips with live oscilloscope and karaoke subtitles directly in the browser (zero server cost) |
-| **Unity / Unreal / Godot Lip-Sync Visemes** | `npx voxloom speak "..." --visemes out.visemes.json` (15-shape Oculus/Unity/Live2D timeline + 40 fps openness curve) |
-| **Coding Agent Voice Hooks** | `npx voxloom hook install --target claude` (also `cursor`, `shell`) speaks completion/error/approval notifications automatically |
-| **256-D Latent Voice Blending & 5s Mic Cloning** | Interpolate real Kokoro `510×256` voice style tensors in browser + record 5s mic clone for local GPU or 1-click **Hugging Face Space (`huggingface-space/`)** |
-| **Multi-Page Dark Studio in 6 Languages** | Instant `EN`, `TR`, `AZ`, `DE`, `ES`, `FR` interface switcher across all 5 studio rooms |
+| **Drop-In APIs & Zero-Latency Streaming** | OpenAI `POST /v1/audio/speech` (`stream: true` chunked HTTP + SSE `/v1/audio/stream`) + ElevenLabs `POST /v1/text-to-speech/:voice_id` (`/stream`, `/with-timestamps`) + **RFC 6455 Bidirectional WebSocket** `WS /v1/text-to-speech/:voice_id/stream-input` |
+| **Telephony, Bots & Model Management** | Pure-TS **G.711 µ-law & A-law 8 kHz** (Twilio/SIP ready), optional ffmpeg `mp3`/`opus` (Telegram/WhatsApp), **`npx voxloom pull tr_fahrettin`** (`ollama pull`-style Hugging Face downloader with SHA-256), **`npx voxloom bench`** latency/LUFS benchmark |
+| **DSP v3 Studio Realism** | **Voice Isolator** (`voxloom isolate`, `POST /v1/audio/isolate`), **5 Acoustic Environments** (`booth`, `radio`, `telephone`, `hall`, `asmr`), **Auto-Prosody Director** (breaths + micro-tempo), dynamic de-esser, `-16.0 LUFS` / `-1.0 dBTP` limiting, **8 procedural SFX** (`whoosh`, `chime`, `applause`, `rain`, `typewriter`, `door`, `heartbeat`), **15 shareable Voice Recipes** |
+| **6-Language Normalizer** | Native spoken expansion for **Turkish (`tr`)**, **English (`en`)**, **Azerbaijani (`az`)**, **German (`de`)**, **Spanish (`es`)**, and **French (`fr`)** — suffix-aware numbers, currencies (`₺`, `₼`, `$`, `€`, `£`), times, dates, percentages, and technical lexicons |
+| **2026 Human-Parity Backends** | Connectors for **Qwen3-TTS** (Apache-2.0), **Chatterbox Multilingual** (MIT), **Ahenk VoxCPM2** (2B Turkish), **Orpheus-TTS 3B** (`<laugh>`, `<sigh>`), **Sesame CSM-1B** (dialogue context), **F5-TTS / Fish Speech S1**, plus instant browser/CPU **Kokoro-82M** & **Piper VITS** |
+| **Creator Studio & Ecosystem** | Browser **9:16 Shorts `.webm` Exporter**, **Single-File Dubbed Video `.webm`**, **Multitrack 4-Lane DAW**, **Barge-In Mic VAD Voice Agent**, **OBS Transparent Streamer Overlay (`/overlay.html`)**, **Python SDK + LiveKit Plugin (`sdk/python/`)**, **Discord & Telegram Bots (`examples/`)**, **VS Code (`extensions/vscode-voxloom/`)** & **Chrome (`extensions/chrome-reader/`)** extensions, **Claude/Cursor Voice Hooks**, **MCP Server** & **Hugging Face Space (`huggingface-space/`)** |
 
 ---
 
 ## Quick Start
 
-### 1. CLI
-
 ```bash
-# Check GPU, Python, Piper, and local 2B TTS sidecars automatically
-npx voxloom doctor
+# 1. Pull a Piper voice model automatically (like ollama pull)
+npx voxloom pull tr_fahrettin
 
-# Start ElevenLabs + OpenAI drop-in server with persistent SHA-256 disk cache
+# 2. Start OpenAI + ElevenLabs HTTP, Chunked Stream, SSE & Bidirectional WebSocket server
 npx voxloom serve --port 8880 --cache-dir .voxloom-cache
 
-# Synthesize -16 LUFS mastered WAV + SRT subtitles + Unity/Godot lip-sync visemes JSON
-npx voxloom speak "Release v0.6.0 shipped at 19:05." --voice af_heart --profile warm --out intro.wav --srt intro.srt --visemes intro.visemes.json
+# 3. Speak with Auto-Prosody, FM Radio environment, SRT captions & Unity/Godot lip-sync visemes
+npx voxloom speak "Saat 14:30'da ₺1.250 rapor %85 hızlandı." \
+  --voice tr_fahrettin --profile warm --env radio --auto-prosody \
+  --out intro.wav --srt intro.srt --visemes intro.visemes.json
 
-# Dub an SRT or VTT subtitle file with automatic pitch-safe WSOLA timing fit
-npx voxloom dub video.srt --voice tr_fahrettin --out dubbed-tr.wav --srt synced.srt
+# 4. Clean a noisy microphone recording with pure-TS Studio Voice Isolator
+npx voxloom isolate noisy_mic.wav --out clean_studio.wav
 
-# Turn any URL, Markdown file, or article into a stereo 2-speaker podcast (NotebookLM-style)
-npx voxloom podify article.md --voices Host=af_heart,Guest=am_michael --stereo --out show.wav --srt show.srt
+# 5. Dub an SRT file with pitch-safe WSOLA time-stretching or Podify an article
+npx voxloom dub captions.srt --voice tr_fahrettin --out dubbed.wav
+npx voxloom podify article.md --stereo --out podcast.wav --srt podcast.srt
 
-# Give Claude Code, Cursor, or your shell a natural voice when long tasks finish
+# 6. Give Claude Code or Cursor a natural voice & run latency/LUFS benchmarks
 npx voxloom hook install --target claude --voice tr_fahrettin --lang tr
-
-# Render a Markdown book into -16 LUFS mastered chapters + SRT + manifest.json
-npx voxloom audiobook book.md --voice tr_fahrettin --out-dir ./audiobook
-
-# Or run via Docker Compose
-docker compose up -d
+npx voxloom bench
 ```
 
-### 2. Drop-In ElevenLabs Replacement (1 Line Change)
+### Python SDK & LiveKit Agents (`./sdk/python`)
 
-```ts
-// Point your existing ElevenLabs client to VoxLoom — $0/mo, local, MIT
-const res = await fetch("http://127.0.0.1:8880/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM/with-timestamps", {
-  method: "POST",
-  headers: { "Content-Type": "application/json", "xi-api-key": "local-voxloom" },
-  body: JSON.stringify({
-    text: "Dr. Maya saved $1,250.50 at 19:05 with zero cloud voice fees.",
-    model_id: "eleven_multilingual_v2",
-  }),
-});
-const { audio_base64, alignment } = await res.json();
+```python
+from voxloom import VoxLoomClient, VoxLoomLiveKitTTS
+
+client = VoxLoomClient("http://127.0.0.1:8880")
+wav = client.speak("Salam! Saat 14:30-da 150 ₼ yeniləmə hazırdır.", lang="az", auto_prosody=True)
 ```
-
-### 3. Drop-In OpenAI SDK Replacement
-
-```ts
-import OpenAI from "openai";
-import { writeFileSync } from "node:fs";
-
-const openai = new OpenAI({
-  baseURL: "http://127.0.0.1:8880/v1",
-  apiKey: "local-voxloom",
-});
-
-const speech = await openai.audio.speech.create({
-  model: "tts-1",
-  voice: "shimmer", // maps to af_heart (or pass tr_fahrettin, bf_emma, jf_alpha...)
-  input: "Release v0.6.0 shipped at 19:05 with zero per-character fees.",
-  response_format: "wav",
-});
-
-writeFileSync("studio.wav", Buffer.from(await speech.arrayBuffer()));
-```
-
-Every speech response also exposes mastering telemetry headers: `X-VoxLoom-Voice`, `X-VoxLoom-Lang`, `X-VoxLoom-Backend`, `X-VoxLoom-Lufs`, `X-VoxLoom-Peak-Db`, `X-VoxLoom-Duration-Sec`, and `X-VoxLoom-Elapsed-Ms`.
-
-### 4. Ultra-Human Native Turkish & 35+ Languages (2026 SOTA Open Weights + HF Space)
-
-VoxLoom separates spoken-text normalization and warm studio mastering from neural inference so you can run lightweight ONNX right in a browser OR connect 2026's human-parity 2B open-weight models locally or on a **Hugging Face Space** (`./huggingface-space/`):
-
-| Backend | Languages & Realism Tier | Sample Rate | Runtime | License |
-|---|---|---|---|---|
-| **Qwen3-TTS** (`--qwen-url`) | **Ultra-Human Tier** — Native **Turkish** + 10 languages, natural-language style prompts (`--instruct`), 3-second zero-shot cloning | 24 kHz | Local GPU (`scripts/launch-human-tts.py --engine qwen3`) or HF Space | Apache-2.0 |
-| **Chatterbox Multilingual** (`--chatterbox-url`) | **Ultra-Human Tier** — Native **Turkish** + 23 languages, emotion `--exaggeration`, natural breaths & 5s voice cloning | 24 kHz | Local GPU (`scripts/launch-human-tts.py --engine chatterbox`) or HF Space | MIT |
-| **Ahenk VoxCPM2** (`--ahenk-url`) | **Ultra-Human Turkish** — Dedicated 2B Turkish model with 6 emotions, laughter, and authentic Turkish question intonation | 24 kHz | Local GPU / CPU (`Ahenk Cep`) | Apache-2.0 |
-| **Kokoro-82M ONNX** (`kokoro-js`) | **Instant WebGPU/CPU** — English (US/UK), Spanish, French, Italian, Portuguese, Japanese, Mandarin, Hindi (54 voices + 256-D blends, `fp32` WebGPU) | 24 kHz | Browser WebGPU/WASM & Node CPU | Apache-2.0 |
-| **Piper VITS ONNX** (`piper`) | **Instant Browser WASM / CPU** — **Turkish** (`tr_fahrettin`, `tr_dfki`, `tr_fettah`), German, Arabic, Russian, Polish, Dutch + 30 langs | 22.05 kHz | Browser WASM (`piper-tts-web`) & Local CPU | MIT |
-
-#### 1-Command Ultra-Human Turkish Launch (Local GPU or HF Space)
-
-```bash
-# Option A: Chatterbox Multilingual (MIT, native Turkish + emotion + 5s voice cloning)
-pip install fastapi uvicorn soundfile chatterbox-tts
-python scripts/launch-human-tts.py --engine chatterbox --port 8004
-npx voxloom serve --chatterbox-url http://127.0.0.1:8004 --port 8880
-
-# Option B: Qwen3-TTS (Apache-2.0, native Turkish + style acting prompts + 3s cloning)
-pip install fastapi uvicorn soundfile qwen-tts
-python scripts/launch-human-tts.py --engine qwen3 --port 8005
-npx voxloom speak "1995'te kurulan sistem 14:30'da %85 hızlandı." \
-  --qwen-url http://127.0.0.1:8005 --voice qwen3_turkish --instruct "Warm Turkish podcast host" --out tr.wav
-
-# Option C: Zero-install cloud GPU backend -> upload ./huggingface-space/ to Hugging Face Spaces
-```
-
-### 5. MCP Server & Chrome Natural Reader Extension
-
-Add VoxLoom to Claude Desktop, Cursor, or any MCP-compatible client:
-
-```json
-{
-  "mcpServers": {
-    "voxloom": {
-      "command": "npx",
-      "args": ["-y", "voxloom", "mcp"]
-    }
-  }
-}
-```
-
-Load `./extensions/chrome-reader/` unpacked in Chrome/Edge (`chrome://extensions`) to listen to any webpage paragraph in natural mastered speech.
 
 ---
 
-## Development
+## Development & Verification
 
 ```bash
 npm install
-npm run verify   # strict tsc typecheck + build + node:test suite (42/42 tests)
+npm run verify                             # strict tsc + build + 50/50 node:test suite
+python -m unittest discover -s sdk/python/tests -v
 ```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and the full [API & CLI Reference](https://musbabaff.github.io/voxloom/api.html).
-
-## Credits & License
-
-- **VoxLoom** is licensed under the [MIT License](./LICENSE).
-- Open-weight models are downloaded or run by the user directly from their upstream projects:
-  - [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0)
-  - [Piper Voices](https://huggingface.co/rhasspy/piper-voices) (MIT / upstream voice licenses)
-  - [Qwen3-TTS](https://huggingface.co/Qwen) (Apache-2.0) & [Chatterbox Multilingual](https://huggingface.co/ResembleAI/chatterbox) (MIT)
+Licensed under the [MIT License](./LICENSE). Built by [Mustafa Babayev](https://github.com/musbabaff).

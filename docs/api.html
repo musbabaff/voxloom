@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VoxLoom API &amp; CLI: ElevenLabs Drop-In, Hooks &amp; Docker</title>
-  <meta name="description" content="HTTP and CLI reference for VoxLoom v0.6.0: ElevenLabs and OpenAI endpoints, SSE streaming, WSOLA dubbing, podify, visemes, agent hooks, and Docker." />
+  <meta name="description" content="HTTP, WebSocket and CLI reference for VoxLoom v1.0.0: ElevenLabs and OpenAI APIs, WSOLA dubbing, Voice Isolator, Python SDK, and OBS Overlay." />
   <link rel="canonical" href="https://musbabaff.github.io/voxloom/api.html" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <meta property="og:type" content="website" />
@@ -27,7 +27,7 @@
       <a class="brand" href="./">
         <span class="brand-dot" aria-hidden="true"></span>
         <span>voxloom</span>
-        <span class="brand-ver">v0.6.0</span>
+        <span class="brand-ver">v1.0.0</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
@@ -104,9 +104,19 @@
                 <td data-label="Output">Time-aligned WSOLA dubbed WAV or NotebookLM-style two-speaker stereo podcast WAV + SRT transcript.</td>
               </tr>
               <tr>
-                <td data-label="Endpoint"><code>GET /v1/voices</code>, <code>/v1/doctor</code>, <code>/health</code></td>
-                <td data-label="Payload">Optional <code>?lang=tr&amp;backend=piper</code></td>
-                <td data-label="Output">71 open-weight voices (with <code>voice_id</code> for ElevenLabs SDKs), GPU/sidecar hardware report, and SHA-256 cache stats.</td>
+                <td data-label="Endpoint"><code>WS /v1/text-to-speech/:voice_id/stream-input</code></td>
+                <td data-label="Payload">Incremental JSON <code>{ text, flush }</code> + <code>?output_format=ulaw_8000|pcm_24000</code></td>
+                <td data-label="Output">Zero-dependency RFC 6455 bidirectional WebSocket streaming base64 audio + character alignments for LiveKit, Pipecat, and Twilio.</td>
+              </tr>
+              <tr>
+                <td data-label="Endpoint"><code>POST /v1/audio/isolate</code> &amp; <code>/v1/audio/sfx</code></td>
+                <td data-label="Payload"><code>{ audioBase64, noiseReductionDb }</code> or <code>{ name: "whoosh|chime|rain|applause" }</code></td>
+                <td data-label="Output">Pure-TS Voice Isolator denoiser (-16 LUFS) and 8 procedural studio SFX generators.</td>
+              </tr>
+              <tr>
+                <td data-label="Endpoint"><code>GET /v1/voices</code>, <code>/v1/recipes</code>, <code>/v1/models</code>, <code>/health</code></td>
+                <td data-label="Payload">Optional <code>?lang=tr&amp;backend=piper</code> or <code>POST /v1/models/pull</code></td>
+                <td data-label="Output">76 open-weight voices, 15 shareable voice recipes, pulled Piper models, GPU hardware doctor, and SHA-256 cache stats.</td>
               </tr>
             </tbody>
           </table>
@@ -159,12 +169,14 @@ docker compose up -d
 
           <div class="sub-card">
             <div class="voice-top">
-              <h3>Chrome Natural Reader &amp; MCP Server</h3>
+              <h3>Python SDK, LiveKit, OBS Overlay &amp; Bots</h3>
               <button type="button" class="btn btn--sm" data-copy-target="c-ext">Copy</button>
             </div>
-            <pre class="code-pre" tabindex="0" style="padding:12px"><code id="c-ext"># Chrome/Edge: chrome://extensions -> Load unpacked -> extensions/chrome-reader/
-# MCP JSON-RPC stdio server for Claude Desktop / Cursor:
-npx -y voxloom mcp</code></pre>
+            <pre class="code-pre" tabindex="0" style="padding:12px"><code id="c-ext"># Zero-dep Python SDK + LiveKit Agents TTS adapter:
+pip install -e ./sdk/python
+# Pull Piper voice models automatically &amp; run benchmarks:
+npx voxloom pull tr_fahrettin &amp;&amp; npx voxloom bench
+# Extensions &amp; Bots: extensions/vscode-voxloom/ · extensions/chrome-reader/ · examples/discord-bot/ · examples/telegram-voice-bot/ · /overlay.html</code></pre>
           </div>
         </div>
       </div>

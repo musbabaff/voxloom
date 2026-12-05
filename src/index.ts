@@ -20,6 +20,7 @@ export * from "./ws.js";
 export * from "./prosody.js";
 export * from "./sfx.js";
 export * from "./recipes.js";
+export * from "./bench.js";
 export * from "./doctor.js";
 export * from "./server.js";
 export * from "./mcp.js";

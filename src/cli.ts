@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { synthesizeAudiobook } from "./audiobook.js";
+import { formatBenchmarkMarkdown, runBenchmark } from "./bench.js";
 import { chunkSpeechText } from "./chunker.js";
 import { runDoctor } from "./doctor.js";
 import { dubSubtitles } from "./dubbing.js";
@@ -33,7 +34,7 @@ import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav, encodeWav } from "./wav.js";
 
-const VERSION = "0.9.0";
+const VERSION = "1.0.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -105,6 +106,7 @@ const BOOL_FLAGS = new Set([
   "default-lexicon",
   "force",
   "auto-prosody",
+  "markdown",
 ]);
 
 function parseArgv(argv: readonly string[]): ParsedArgs {
@@ -392,6 +394,17 @@ export async function runCli(
       const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : `${rawName}.wav`);
       await writeFile(outPath, encodeWav(sfx.samples, sfx.sampleRate));
       out(`Synthesized SFX '${sfx.name}' (${sfx.durationSec}s) -> ${outPath}\n`);
+      return 0;
+    }
+
+    if (command === "bench") {
+      const engine = buildEngineFromFlags(flags);
+      const report = await runBenchmark(engine);
+      if (flags["json"]) {
+        out(`${JSON.stringify(report, null, 2)}\n`);
+        return 0;
+      }
+      out(`${formatBenchmarkMarkdown(report)}\n`);
       return 0;
     }
 

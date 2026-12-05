@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voxloom"
+version = "1.0.0"
+description = "Official zero-dependency Python client and LiveKit Agents TTS adapter for VoxLoom open-weight multilingual TTS."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Mustafa Babayev" }]
+keywords = ["tts", "text-to-speech", "elevenlabs", "openai", "livekit", "turkish-tts", "voice"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://musbabaff.github.io/voxloom/"
+Repository = "https://github.com/musbabaff/voxloom"

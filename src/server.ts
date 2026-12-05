@@ -194,7 +194,7 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.9.0",
+        version: "1.0.0",
         voices: VOICE_CATALOG.length,
         recipes: VOICE_RECIPES.length,
         websocket: "/v1/text-to-speech/:voice_id/stream-input",
