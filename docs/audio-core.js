@@ -804,3 +804,227 @@ export async function exportShortsVideo(samples, sampleRate, cues, voiceLabel, o
   drawVideoFrame();
   return await donePromise;
 }
+
+
+// ─── v0.9.0 Client-Side DSP v3: Environments, Voice Isolator, Auto-Prosody, SFX, Recipes & Video Dub Muxer ───
+
+export const CLIENT_RECIPES = [
+  { id: "gece-radyosu-tr", title: "Gece Radyosu (TR)", voice: "tr_fahrettin", profile: "intimate", env: "radio", rate: 0.94, prosody: true, text: "İyi geceler... [breath] Saat 23:45, şehrin ışıkları kısılırken stüdyoda yine birlikteyiz." },
+  { id: "turkce-belgesel", title: "Türkçe Belgesel", voice: "tr_dfki", profile: "warm", env: "booth", rate: 0.96, prosody: true, text: "1995'te başlayan bu yolculuk, bugün dünyanın dört bir yanında milyonlarca insana ulaşıyor." },
+  { id: "haber-spikeri-tr", title: "Haber Spikeri (TR)", voice: "tr_dfki", profile: "broadcast", env: "radio", rate: 1.04, prosody: false, text: "Saat 19:00 ana haber bültenine hoş geldiniz. TCMB raporu %85 oranında hızlanma öngörüyor." },
+  { id: "shorts-viral-tr", title: "Shorts Hook (TR)", voice: "tr_dfki", profile: "broadcast", env: "booth", rate: 1.08, prosody: true, text: "Dur! [pause 200ms] Hala yapay ses API'lerine ayda yüzlerce dolar mı ödüyorsun?" },
+  { id: "late-night-fm", title: "Late Night FM (EN)", voice: "am_michael", profile: "intimate", env: "radio", rate: 0.94, prosody: true, text: "You're tuned into midnight frequencies. [breath] Let's slow down and listen closely." },
+  { id: "bbc-documentary", title: "British Documentary", voice: "bf_emma", profile: "warm", env: "booth", rate: 0.96, prosody: true, text: "Beneath the surface of the Atlantic, sound travels nearly five times faster than in air." },
+  { id: "asmr-whisper", title: "ASMR Whisper", voice: "af_bella", profile: "intimate", env: "asmr", rate: 0.88, prosody: true, text: "[whisper] Take a slow breath in... [breath] everything is calm, quiet, and unhurried. [/whisper]" },
+  { id: "radio-dispatch", title: "Walkie-Talkie / Tel", voice: "am_michael", profile: "broadcast", env: "telephone", rate: 1.05, prosody: false, text: "Control to Alpha Seven: carrier signal locked at 14:30. Proceed to sector four." },
+  { id: "game-npc-forge", title: "Game NPC / Hall", voice: "bm_george", profile: "intimate", env: "hall", rate: 0.9, prosody: true, text: "The iron remembers every strike. [pause 320ms] Step forward, traveler, and claim your blade." },
+];
+
+export function directProsodyClient(input, lang = "tr") {
+  let text = String(input || "").trim();
+  if (!text) return text;
+  text = text.replace(/\.\.\.(?!\s*\[pause)/g, "... [pause 260ms]");
+  text = text.replace(/(?<!\d):(?!\d|\s*\[pause)\s+/g, ": [pause 190ms] ");
+  text = text.replace(/\(([^()]{8,90})\)/g, (_, inner) => `[pause 140ms] [calm] ${inner.trim()} [/calm] [pause 140ms]`);
+  const piv = lang === "tr" || lang === "az"
+    ? /([,;.!?]\s+|\]\s+)(ama|fakat|ancak|üstelik|aslında|kısacası)\b/gi
+    : /([,;.!?]\s+|\]\s+)(however|actually|meanwhile|suddenly|honestly|finally)\b/gi;
+  text = text.replace(piv, (m, sep, w) => (m.includes("[breath]") ? m : `${sep}[breath] ${w}`));
+  return text.replace(/\s{2,}/g, " ").trim();
+}
+
+export function applyEnvironmentClient(samples, sr, env = "booth") {
+  if (!samples || !samples.length || env === "none" || env === "booth") return new Float32Array(samples);
+  if (env === "radio") {
+    let x = applyBiquad(samples, designBiquad("lowshelf", sr, 130, 0.7, 3.0));
+    x = applyBiquad(x, designBiquad("peaking", sr, 3100, 1.1, 2.4));
+    const out = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) out[i] = Math.tanh(x[i] * 1.18) / 1.12;
+    return out;
+  }
+  if (env === "telephone") {
+    let x = applyBiquad(samples, designBiquad("highpass", sr, 320, 0.85));
+    x = applyBiquad(x, designBiquad("lowpass", sr, 3300, 0.85));
+    x = applyBiquad(x, designBiquad("peaking", sr, 1650, 1.4, 3.2));
+    const out = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) out[i] = Math.tanh(x[i] * 1.35) * 0.86;
+    return out;
+  }
+  if (env === "hall") {
+    const taps = [[23, 0.14], [37, 0.12], [59, 0.1], [83, 0.08], [113, 0.06], [149, 0.045]];
+    const damped = applyBiquad(samples, designBiquad("lowpass", sr, 3800, 0.7));
+    const out = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      let wet = 0;
+      for (const [ms, g] of taps) {
+        const d = Math.round((ms / 1000) * sr);
+        if (i >= d) wet += damped[i - d] * g;
+      }
+      out[i] = samples[i] * 0.88 + wet;
+    }
+    return out;
+  }
+  // asmr
+  let x = applyBiquad(samples, designBiquad("lowshelf", sr, 145, 0.75, 3.2));
+  return applyBiquad(x, designBiquad("highshelf", sr, 8800, 0.7, 2.8));
+}
+
+export function isolateVoiceClient(samples, sr, reductionDb = -28) {
+  const floorGain = Math.pow(10, Math.max(-48, Math.min(-6, reductionDb)) / 20);
+  let clean = applyBiquad(samples, designBiquad("highpass", sr, 85, 0.85));
+  clean = applyBiquad(clean, designBiquad("highpass", sr, 85, 0.85));
+  if (sr > 24000) clean = applyBiquad(clean, designBiquad("lowpass", sr, 11500, 0.75));
+  const frameLen = Math.max(64, Math.round(sr * 0.015));
+  const numFrames = Math.max(1, Math.ceil(clean.length / frameLen));
+  const rmsArr = [];
+  for (let f = 0; f < numFrames; f++) {
+    let s = 0, st = f * frameLen, en = Math.min(clean.length, st + frameLen);
+    for (let i = st; i < en; i++) s += clean[i] * clean[i];
+    rmsArr.push(Math.sqrt(s / Math.max(1, en - st)));
+  }
+  const sorted = [...rmsArr].sort((a, b) => a - b);
+  const p15 = sorted[Math.floor(sorted.length * 0.15)] || 1e-5;
+  const p92 = sorted[Math.floor(sorted.length * 0.92)] || 0.1;
+  const openTh = Math.max(p15 * 2.4, p92 * 0.06);
+  const closeTh = openTh * 0.45;
+  const atk = Math.exp(-1 / Math.max(1, sr * 0.006));
+  const rel = Math.exp(-1 / Math.max(1, sr * 0.095));
+  const gated = new Float32Array(clean.length);
+  let env = floorGain;
+  for (let f = 0; f < numFrames; f++) {
+    const r = rmsArr[f];
+    const tgt = r >= openTh ? 1 : r <= closeTh ? floorGain : floorGain + (1 - floorGain) * Math.pow((r - closeTh) / Math.max(1e-9, openTh - closeTh), 2);
+    const st = f * frameLen, en = Math.min(clean.length, st + frameLen);
+    for (let i = st; i < en; i++) {
+      const c = tgt > env ? atk : rel;
+      env = c * env + (1 - c) * tgt;
+      gated[i] = clean[i] * env;
+    }
+  }
+  const mastered = masterPcm(gated, sr, "warm");
+  return {
+    samples: mastered.samples,
+    lufs: mastered.lufs,
+    peakDb: mastered.peakDb,
+    noiseFloorDb: Number((20 * Math.log10(Math.max(1e-6, p15))).toFixed(1)),
+  };
+}
+
+export function synthesizeSfxClient(name = "whoosh", sr = 24000) {
+  let seed = 0x53465800 + name.charCodeAt(0) * 131 + name.length * 17;
+  const rng = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return (seed / 0xffffffff) * 2 - 1; };
+  if (name === "chime" || name === "notification") {
+    const dur = name === "chime" ? 1.15 : 0.52;
+    const n = Math.round(sr * dur), out = new Float32Array(n);
+    const notes = name === "chime" ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
+    const step = name === "chime" ? 0.09 : 0.11;
+    notes.forEach((f, k) => {
+      const st = Math.round(k * step * sr);
+      for (let i = st; i < n; i++) {
+        const t = (i - st) / sr;
+        out[i] += (0.24 * Math.sin(2 * Math.PI * f * t) + 0.08 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-t * (name === "chime" ? 3.8 : 7.5)) * Math.min(1, t / 0.008);
+      }
+    });
+    return applyEdgeFades(out, sr, 10);
+  }
+  if (name === "applause") {
+    const n = Math.round(sr * 1.8), out = new Float32Array(n);
+    for (let c = 0; c < 28; c++) {
+      const st = Math.round(((rng() + 1) * 0.5) * (n - sr * 0.15));
+      const len = Math.round(sr * (0.04 + ((rng() + 1) * 0.03)));
+      for (let i = 0; i < len && st + i < n; i++) out[st + i] += rng() * Math.exp(-(i / len) * 6.5) * 0.14;
+    }
+    return applyEdgeFades(applyBiquad(applyBiquad(out, designBiquad("highpass", sr, 700, 0.7)), designBiquad("lowpass", sr, 4600, 0.7)), sr, 80);
+  }
+  if (name === "rain") {
+    return applyEdgeFades(genPinkNoise(Math.round(sr * 2.5), sr, -18, 0x524149), sr, 120);
+  }
+  if (name === "typewriter") {
+    const n = Math.round(sr * 0.9), out = new Float32Array(n);
+    [0.05, 0.17, 0.28, 0.42, 0.53, 0.67, 0.79].forEach((sec) => {
+      const st = Math.round(sec * sr), len = Math.round(0.028 * sr);
+      for (let i = 0; i < len && st + i < n; i++) {
+        const t = i / sr;
+        out[st + i] += (rng() * 0.4 + Math.sin(2 * Math.PI * 1900 * t) * 0.25) * Math.exp(-t * 160);
+      }
+    });
+    return applyEdgeFades(out, sr, 10);
+  }
+  if (name === "heartbeat") {
+    const n = Math.round(sr * 1.2), out = new Float32Array(n);
+    [0.08, 0.28, 0.72, 0.92].forEach((sec, b) => {
+      const st = Math.round(sec * sr), len = Math.round(0.16 * sr), amp = b % 2 === 0 ? 0.62 : 0.42;
+      for (let i = 0; i < len && st + i < n; i++) {
+        const t = i / sr;
+        out[st + i] += Math.sin(2 * Math.PI * Math.max(28, 62 - t * 140) * t) * Math.exp(-t * 24) * amp;
+      }
+    });
+    return applyEdgeFades(out, sr, 12);
+  }
+  // whoosh default
+  const n = Math.round(sr * 0.65), out = new Float32Array(n);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i / n;
+    lp += (0.04 + 0.42 * Math.sin(Math.PI * p)) * (rng() - lp);
+    out[i] = lp * Math.pow(Math.sin(Math.PI * p), 1.6) * 0.55;
+  }
+  return applyEdgeFades(out, sr, 15);
+}
+
+export async function exportDubbedVideo(videoEl, dubbedSamples, sr, onProgress) {
+  if (typeof MediaRecorder === "undefined") {
+    throw new Error("MediaRecorder is not supported in this browser.");
+  }
+  const w = Math.min(1280, videoEl.videoWidth || 1280);
+  const h = Math.min(720, videoEl.videoHeight || 720);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx2d = canvas.getContext("2d");
+
+  const actx = getAudioCtx();
+  if (actx.state === "suspended") await actx.resume();
+  const abuf = actx.createBuffer(1, dubbedSamples.length, sr);
+  abuf.getChannelData(0).set(dubbedSamples);
+  const src = actx.createBufferSource();
+  src.buffer = abuf;
+  const dest = actx.createMediaStreamDestination();
+  src.connect(dest);
+
+  const stream = new MediaStream([
+    ...canvas.captureStream(30).getVideoTracks(),
+    ...dest.stream.getAudioTracks(),
+  ]);
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+    ? "video/webm;codecs=vp9,opus"
+    : "video/webm";
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_800_000 });
+  const chunks = [];
+  rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+  const done = new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: "video/webm" })); });
+
+  const totalSec = dubbedSamples.length / sr;
+  let running = true;
+  videoEl.muted = true;
+  videoEl.currentTime = 0;
+  await videoEl.play().catch(() => {});
+
+  const startSec = actx.currentTime;
+  src.onended = () => {
+    running = false;
+    videoEl.pause();
+    setTimeout(() => rec.stop(), 160);
+  };
+  function draw() {
+    const el = Math.min(totalSec, actx.currentTime - startSec);
+    onProgress?.(Math.min(99, Math.round((el / Math.max(0.1, totalSec)) * 100)));
+    ctx2d.fillStyle = "#080A0E";
+    ctx2d.fillRect(0, 0, w, h);
+    if (videoEl.readyState >= 2) ctx2d.drawImage(videoEl, 0, 0, w, h);
+    if (running) requestAnimationFrame(draw);
+  }
+  rec.start(100);
+  src.start();
+  draw();
+  return await done;
+}

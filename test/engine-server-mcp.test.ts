@@ -207,7 +207,7 @@ describe("VoxLoom engine, HTTP API server, MCP, and CLI", () => {
     let out = "";
     const code1 = await runCli(["--version"], { stdout: (s) => { out += s; } });
     assert.equal(code1, 0);
-    assert.match(out, /0\.8\.0/);
+    assert.match(out, /0\.9\.0/);
 
     let normOut = "";
     const code2 = await runCli(["normalize", "₺75", "ve", "%10", "--lang", "tr", "--json"], {

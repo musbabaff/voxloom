@@ -70,6 +70,7 @@
             <button type="button" class="chip" role="tab" id="tab-synth" data-daw="synth" aria-selected="true" data-i18n="tab_synth">Synthesizer &amp; Shorts</button>
             <button type="button" class="chip" role="tab" id="tab-latent" data-daw="latent" aria-selected="false" data-i18n="tab_latent">Latent Voice Designer</button>
             <button type="button" class="chip" role="tab" id="tab-clone" data-daw="clone" aria-selected="false" data-i18n="tab_clone">5s Mic Clone &amp; GPU</button>
+            <button type="button" class="chip" role="tab" id="tab-isolate" data-daw="isolate" aria-selected="false">Voice Isolator</button>
             <button type="button" class="chip" role="tab" id="tab-agent" data-daw="agent" aria-selected="false" data-i18n="tab_agent">Live Voice Agent</button>
             <button type="button" class="chip" role="tab" id="tab-lexicon" data-daw="lexicon" aria-selected="false" data-i18n="tab_lexicon">Pronunciation Lexicon</button>
           </div>
@@ -156,6 +157,32 @@
                       <option value="raw">Raw Unmastered</option>
                     </select>
                   </div>
+                </div>
+
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="recipe-select">STUDIO VOICE RECIPE</label>
+                    <select class="studio-select" id="recipe-select"><option value="">Custom Studio Settings</option></select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="env-select">ACOUSTIC ENVIRONMENT</label>
+                    <select class="studio-select" id="env-select">
+                      <option value="booth" selected>Vocal Booth (Treated)</option>
+                      <option value="radio">FM Broadcast Radio</option>
+                      <option value="telephone">Telephone / Walkie-Talkie</option>
+                      <option value="hall">Conference Auditorium</option>
+                      <option value="asmr">ASMR Close Proximity</option>
+                      <option value="none">Dry Anechoic</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-label" style="margin-bottom:0">
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+                    <input type="checkbox" id="auto-prosody-chk" />
+                    <span>AUTO-PROSODY DIRECTOR (BREATHS &amp; MICRO-TEMPO)</span>
+                  </label>
+                  <button type="button" class="cue-chip" id="btn-share-recipe">Share Recipe Link</button>
                 </div>
 
                 <div class="field-label" style="margin-bottom:0">
@@ -281,22 +308,58 @@
             </div>
           </div>
 
-          <!-- TAB 4: LIVE VOICE ASSISTANT -->
+          <!-- TAB 4: STUDIO VOICE ISOLATOR (MIC DENOISER) -->
+          <div class="daw-panel" role="tabpanel" id="panel-isolate" aria-labelledby="tab-isolate" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label">
+                  <span>STUDIO VOICE ISOLATOR (CLIENT-SIDE DENOISE + -16 LUFS)</span>
+                  <span class="mono" id="iso-floor">FLOOR: READY</span>
+                </div>
+                <p style="font-size:0.88rem">
+                  Record from a noisy microphone or upload any raw WAV/MP3 clip. VoxLoom strips sub-85 Hz rumble, adapts to your ambient noise floor, gates fan/room hiss, and masters to -16.0 LUFS with zero cloud uploads.
+                </p>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-iso-rec">Record 5s Noisy Mic</button>
+                  <label class="btn btn--sm" for="iso-file-in" style="cursor:pointer">Upload Audio File</label>
+                  <input id="iso-file-in" type="file" accept="audio/*" style="display:none" />
+                </div>
+                <div class="field-label" style="margin-bottom:0">
+                  <label for="iso-depth">NOISE GATE ATTENUATION</label>
+                  <span class="mono" id="iso-depth-val">-28 dB</span>
+                </div>
+                <input id="iso-depth" type="range" min="-42" max="-12" step="2" value="-28" style="width:100%;accent-color:var(--accent-bright)" />
+              </div>
+
+              <div class="sub-card">
+                <div class="field-label"><span>A/B CLEAN COMPARISON</span><span class="mono" id="iso-lufs">WAITING</span></div>
+                <div class="row-2">
+                  <button type="button" class="btn btn--sm" id="btn-iso-play-raw" disabled>Play Original (Noisy)</button>
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-iso-play-clean" disabled>Play Studio Isolated</button>
+                </div>
+                <button type="button" class="btn btn--sm" id="btn-iso-dl" disabled>Download Isolated WAV</button>
+                <div class="status-bar"><span id="iso-status">Record or drop an audio recording to run client-side Voice Isolator DSP v3.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: LIVE VOICE ASSISTANT (WITH BARGE-IN VAD) -->
           <div class="daw-panel" role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden>
             <div class="two-col">
               <div class="sub-card">
                 <div class="field-label">
-                  <span>LIVE VOICE AGENT (MIC -&gt; LLM / LOCAL REPLY -&gt; VOXLOOM NEURAL)</span>
+                  <span>LIVE VOICE AGENT (BARGE-IN VAD + LLM + VOXLOOM NEURAL)</span>
                   <span class="mono" id="agent-state">IDLE</span>
                 </div>
                 <div class="chat-log" id="agent-log" aria-live="polite">
-                  <div class="chat-msg chat-msg--bot">Merhaba! Mikrofona basıp Türkçe veya İngilizce konuşabilir, ya da aşağıdan mesaj yazıp sesli yanıt alabilirsin.</div>
+                  <div class="chat-msg chat-msg--bot">Merhaba! Mikrofona basıp Türkçe veya İngilizce konuşabilir, ya da Barge-In VAD açıkken konuşarak asistanın sözünü anında kesebilirsin.</div>
                 </div>
                 <div class="row-2">
                   <input class="studio-input" id="agent-text-in" placeholder="Type a message or press Speak..." aria-label="Voice assistant message" />
                   <div class="chip-row">
                     <button type="button" class="btn btn--primary btn--sm" id="btn-agent-mic">Talk (Mic)</button>
                     <button type="button" class="btn btn--sm" id="btn-agent-send">Send &amp; Speak</button>
+                    <button type="button" class="btn btn--sm" id="btn-agent-vad">Enable Barge-In VAD</button>
                   </div>
                 </div>
               </div>
@@ -363,6 +426,7 @@
           <a class="footer-link" href="./" data-i18n="nav_home">Overview</a>
           <a class="footer-link" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
           <a class="footer-link" href="./voices.html" data-i18n="nav_voices">Voices</a>
+          <a class="footer-link" href="./overlay.html">OBS Overlay</a>
           <a class="footer-link" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
           <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>

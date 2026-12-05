@@ -1,14 +1,18 @@
 import {
+  CLIENT_RECIPES,
   DEFAULT_LEXICON,
   VOICES,
+  applyEnvironmentClient,
   buildSrt,
   buildVisemesClient,
   createAcousticMonitor,
+  directProsodyClient,
   encodeWav,
   ensureKokoro,
   escapeHtml,
   exportShortsVideo,
   getAudioCtx,
+  isolateVoiceClient,
   loadKokoroStyleBin,
   masterPcm,
   normalizeText,
@@ -137,9 +141,11 @@ async function playAndUnlock(samples, sr, voiceObj, cues, visemes, statusMsg) {
 async function remasterNow(profile) {
   if (!lastRawCache) return;
   const t0 = performance.now();
+  const env = $("#env-select")?.value || "booth";
   const { segments, sr, voiceObj, normalized } = lastRawCache;
   const { pcm, cues } = stitchSegments(segments, sr, profile !== "raw");
-  const mastered = masterPcm(pcm, sr, profile);
+  const shaped = profile === "raw" ? pcm : applyEnvironmentClient(pcm, sr, env);
+  const mastered = masterPcm(shaped, sr, profile);
   const visemes = buildVisemesClient(normalized, mastered.samples, sr);
   $("#readout-lufs").textContent = `${mastered.lufs.toFixed(1)} LUFS`;
   $("#readout-peak").textContent = `${mastered.peakDb.toFixed(1)} dBTP`;
@@ -151,7 +157,7 @@ async function remasterNow(profile) {
     voiceObj,
     cues,
     visemes,
-    `Instant DSP switch (${(performance.now() - t0).toFixed(1)} ms, zero re-synthesis): "${profile}" profile active.`,
+    `Instant DSP switch (${(performance.now() - t0).toFixed(1)} ms): "${profile}" + "${env}" environment active.`,
   );
 }
 
@@ -255,7 +261,8 @@ $("#btn-play-b")?.addEventListener("click", async (e) => {
     }
 
     const activeLex = $("#lex-enabled")?.checked ? lexicon : [];
-    const norm = normalizeText(raw, voiceObj.lang, activeLex);
+    const directedRaw = $("#auto-prosody-chk")?.checked ? directProsodyClient(raw, voiceObj.lang) : raw;
+    const norm = normalizeText(directedRaw, voiceObj.lang, activeLex);
     const segments = [];
     let sr = 24000;
     const total = norm.chunks.filter((c) => c.kind === "speech").length;
@@ -272,13 +279,15 @@ $("#btn-play-b")?.addEventListener("click", async (e) => {
     }
 
     lastRawCache = { segments, sr, voiceObj, normalized: norm.normalized };
+    const env = $("#env-select")?.value || "booth";
     const { pcm, cues } = stitchSegments(segments, sr, profile !== "raw");
-    const mastered = masterPcm(pcm, sr, profile);
+    const shaped = profile === "raw" ? pcm : applyEnvironmentClient(pcm, sr, env);
+    const mastered = masterPcm(shaped, sr, profile);
     const visemes = buildVisemesClient(norm.normalized, mastered.samples, sr);
     $("#readout-lufs").textContent = `${mastered.lufs.toFixed(1)} LUFS`;
     $("#readout-peak").textContent = `${mastered.peakDb.toFixed(1)} dBTP`;
     $("#readout-rate").textContent = `${(sr / 1000).toFixed(1)} kHz`;
-    await playAndUnlock(mastered.samples, sr, voiceObj, cues, visemes, `Playing ${voiceObj.name} (${profile} DSP + De-Esser + Booth + Lip-Sync). Switch DSP Profile to compare instantly!`);
+    await playAndUnlock(mastered.samples, sr, voiceObj, cues, visemes, `Playing ${voiceObj.name} (${profile} + ${env} env + Lip-Sync). Switch Profile/Environment to compare instantly!`);
   } catch (err) {
     statusEl.textContent = `Engine error: ${err instanceof Error ? err.message : String(err)}`;
     $("#desk-led").dataset.active = "false";
@@ -520,7 +529,8 @@ async function handleAgentTurn(userText) {
     const b = ctx.createBuffer(1, mastered.samples.length, res.sampleRate);
     b.getChannelData(0).set(mastered.samples);
     const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination);
-    s.onended = () => { $("#agent-state").textContent = "IDLE"; };
+    activeBotSource = s;
+    s.onended = () => { activeBotSource = null; $("#agent-state").textContent = "IDLE"; };
     s.start();
     $("#agent-status").textContent = `Spoken live via ${vObj.name} (-16.0 LUFS).`;
   } catch (err) {
@@ -582,3 +592,169 @@ $("#btn-lex-test")?.addEventListener("click", () => {
 });
 
 renderLex();
+
+
+// ---- v0.9.0: Voice Recipes, Shareable Recipe URL, Acoustic Environment, Voice Isolator & Barge-In VAD ----
+const recipeSel = $("#recipe-select");
+if (recipeSel) {
+  recipeSel.innerHTML = `<option value="">Custom Studio Settings</option>` + CLIENT_RECIPES.map((r) => `<option value="${r.id}">${r.title}</option>`).join("");
+  const applyRecipeObj = (r) => {
+    if (!r) return;
+    if (voiceEl && VOICES.some((v) => v.id === r.voice)) voiceEl.value = r.voice;
+    if ($("#profile-select")) $("#profile-select").value = r.profile;
+    if ($("#env-select")) $("#env-select").value = r.env;
+    if ($("#speed-range")) { $("#speed-range").value = String(r.rate); $("#speed-val").textContent = `${r.rate.toFixed(2)}x`; }
+    if ($("#auto-prosody-chk")) $("#auto-prosody-chk").checked = Boolean(r.prosody);
+    if ($("#script-input") && r.text) $("#script-input").value = r.text;
+    updateNorm();
+  };
+  recipeSel.addEventListener("change", () => applyRecipeObj(CLIENT_RECIPES.find((r) => r.id === recipeSel.value)));
+
+  const sp = new URLSearchParams(window.location.search);
+  const recParam = sp.get("recipe");
+  if (recParam) {
+    const found = CLIENT_RECIPES.find((r) => r.id === recParam);
+    if (found) { recipeSel.value = found.id; applyRecipeObj(found); }
+  }
+  if (sp.get("profile") && $("#profile-select")) $("#profile-select").value = sp.get("profile");
+  if (sp.get("env") && $("#env-select")) $("#env-select").value = sp.get("env");
+  if (sp.get("rate") && $("#speed-range")) {
+    $("#speed-range").value = sp.get("rate");
+    $("#speed-val").textContent = `${Number(sp.get("rate")).toFixed(2)}x`;
+  }
+  if (sp.get("prosody") === "1" && $("#auto-prosody-chk")) $("#auto-prosody-chk").checked = true;
+}
+
+$("#env-select")?.addEventListener("change", () => {
+  if (lastRawCache) void remasterNow($("#profile-select")?.value || "warm");
+});
+
+$("#btn-share-recipe")?.addEventListener("click", async (e) => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("voice", voiceEl?.value || "tr_fahrettin");
+  url.searchParams.set("profile", $("#profile-select")?.value || "warm");
+  url.searchParams.set("env", $("#env-select")?.value || "booth");
+  url.searchParams.set("rate", Number($("#speed-range")?.value || 1).toFixed(2));
+  if ($("#auto-prosody-chk")?.checked) url.searchParams.set("prosody", "1"); else url.searchParams.delete("prosody");
+  if (recipeSel?.value) url.searchParams.set("recipe", recipeSel.value); else url.searchParams.delete("recipe");
+  try { await navigator.clipboard.writeText(url.toString()); } catch {}
+  const btn = e.currentTarget;
+  const prev = btn.textContent;
+  btn.textContent = "Recipe Link Copied";
+  setTimeout(() => { btn.textContent = prev; }, 1400);
+});
+
+let isoRawPcm = null, isoCleanPcm = null, isoSr = 24000, isoCleanUrl = null;
+function runIsolatorPipeline(samples, sr, label) {
+  isoRawPcm = samples; isoSr = sr;
+  const depth = Number($("#iso-depth")?.value || -28);
+  const res = isolateVoiceClient(samples, sr, depth);
+  isoCleanPcm = res.samples;
+  if (isoCleanUrl) URL.revokeObjectURL(isoCleanUrl);
+  isoCleanUrl = URL.createObjectURL(encodeWav(isoCleanPcm, sr));
+  $("#iso-floor").textContent = `FLOOR ${res.noiseFloorDb} dBFS`;
+  $("#iso-lufs").textContent = `${res.lufs.toFixed(1)} LUFS · ${res.peakDb.toFixed(1)} dBTP`;
+  $("#btn-iso-play-raw").disabled = false;
+  $("#btn-iso-play-clean").disabled = false;
+  $("#btn-iso-dl").disabled = false;
+  $("#iso-status").textContent = `Isolated "${label}" (${(samples.length / sr).toFixed(1)}s, gate ${depth} dB -> ${res.lufs.toFixed(1)} LUFS). Compare Original vs Clean!`;
+}
+$("#iso-depth")?.addEventListener("input", (e) => {
+  $("#iso-depth-val").textContent = `${e.target.value} dB`;
+  if (isoRawPcm) runIsolatorPipeline(isoRawPcm, isoSr, "Re-tuned Clip");
+});
+$("#iso-file-in")?.addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    const ctx = getAudioCtx();
+    const dec = await ctx.decodeAudioData(await f.arrayBuffer());
+    runIsolatorPipeline(new Float32Array(dec.getChannelData(0)), dec.sampleRate, f.name);
+  } catch (err) {
+    $("#iso-status").textContent = `Decode error: ${err instanceof Error ? err.message : String(err)}`;
+  }
+});
+$("#btn-iso-rec")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  try {
+    btn.disabled = true;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = getAudioCtx(); if (ctx.state === "suspended") await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const chunks = [];
+    proc.onaudioprocess = (ev) => chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+    src.connect(proc); proc.connect(ctx.destination);
+    $("#iso-status").textContent = "Recording 5.0s microphone sample...";
+    await new Promise((r) => setTimeout(r, 5000));
+    proc.disconnect(); src.disconnect(); stream.getTracks().forEach((t) => t.stop());
+    const total = chunks.reduce((a, c) => a + c.length, 0);
+    const pcm = new Float32Array(total);
+    let o = 0; chunks.forEach((c) => { pcm.set(c, o); o += c.length; });
+    runIsolatorPipeline(pcm, ctx.sampleRate, "5s Mic Capture");
+  } catch (err) {
+    $("#iso-status").textContent = `Mic error: ${err instanceof Error ? err.message : String(err)}`;
+  } finally { btn.disabled = false; }
+});
+function playMonoBuffer(pcm, sr) {
+  if (!pcm) return;
+  const ctx = getAudioCtx();
+  void ctx.resume().then(() => {
+    const b = ctx.createBuffer(1, pcm.length, sr);
+    b.getChannelData(0).set(pcm);
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start();
+  });
+}
+$("#btn-iso-play-raw")?.addEventListener("click", () => playMonoBuffer(isoRawPcm, isoSr));
+$("#btn-iso-play-clean")?.addEventListener("click", () => playMonoBuffer(isoCleanPcm, isoSr));
+$("#btn-iso-dl")?.addEventListener("click", () => {
+  if (!isoCleanUrl) return;
+  const a = document.createElement("a"); a.href = isoCleanUrl; a.download = "voxloom-isolated.wav"; a.click();
+});
+
+let vadActive = false, vadStream = null, vadRaf = 0, activeBotSource = null;
+$("#btn-agent-vad")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (vadActive) {
+    vadActive = false;
+    cancelAnimationFrame(vadRaf);
+    vadStream?.getTracks().forEach((t) => t.stop());
+    vadStream = null;
+    btn.textContent = "Enable Barge-In VAD";
+    $("#agent-status").textContent = "Barge-In VAD paused.";
+    return;
+  }
+  try {
+    vadStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = getAudioCtx(); if (ctx.state === "suspended") await ctx.resume();
+    const src = ctx.createMediaStreamSource(vadStream);
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    vadActive = true;
+    btn.textContent = "Stop Barge-In VAD";
+    $("#agent-status").textContent = "Barge-In VAD active: start speaking at any moment to interrupt the assistant immediately.";
+    let hotFrames = 0;
+    const pollVad = () => {
+      if (!vadActive) return;
+      an.getFloatTimeDomainData(buf);
+      let sq = 0; for (let i = 0; i < buf.length; i++) sq += buf[i] * buf[i];
+      if (Math.sqrt(sq / buf.length) > 0.045) {
+        hotFrames++;
+        if (hotFrames >= 4 && $("#agent-state")?.textContent === "SPEAKING") {
+          try { activeBotSource?.stop(); } catch {}
+          window.speechSynthesis?.cancel();
+          $("#agent-state").textContent = "BARGE-IN";
+          $("#agent-status").textContent = "Barge-In triggered! Assistant interrupted immediately.";
+          hotFrames = 0;
+        }
+      } else {
+        hotFrames = 0;
+      }
+      vadRaf = requestAnimationFrame(pollVad);
+    };
+    pollVad();
+  } catch (err) {
+    $("#agent-status").textContent = `VAD mic error: ${err instanceof Error ? err.message : String(err)}`;
+  }
+});

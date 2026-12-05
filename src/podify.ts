@@ -151,7 +151,7 @@ export async function podifySource(
   let rawContent = textOrUrl;
   if (/^https?:\/\//i.test(textOrUrl.trim())) {
     const res = await fetch(textOrUrl.trim(), {
-      headers: { "User-Agent": "VoxLoom-Podify/0.8.0 (+https://github.com/musbabaff/voxloom)" },
+      headers: { "User-Agent": "VoxLoom-Podify/0.9.0 (+https://github.com/musbabaff/voxloom)" },
     });
     if (!res.ok) {
       throw new Error(`Failed to fetch URL '${textOrUrl}' (HTTP ${res.status}).`);

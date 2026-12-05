@@ -69,6 +69,7 @@
           <div class="daw-tabs" role="tablist" aria-label="Production tools">
             <button type="button" class="chip" role="tab" id="dtab-srt" data-dtab="srt" aria-selected="true">SRT Video Dubbing (WSOLA)</button>
             <button type="button" class="chip" role="tab" id="dtab-podify" data-dtab="podify" aria-selected="false">Article -&gt; Stereo Podcast (Podify)</button>
+            <button type="button" class="chip" role="tab" id="dtab-daw" data-dtab="daw" aria-selected="false">Multitrack DAW &amp; SFX</button>
             <button type="button" class="chip" role="tab" id="dtab-arena" data-dtab="arena" aria-selected="false">Blind A/B Voice Arena</button>
           </div>
 
@@ -129,6 +130,7 @@ Her altyazı satırı perde bozmayan WSOLA algoritmasıyla tam zamanında hizala
                 <div class="chip-row">
                   <button type="button" class="btn btn--primary btn--sm" id="btn-run-dub">Synthesize Time-Aligned Dub</button>
                   <button type="button" class="btn btn--sm" id="btn-dl-dub" disabled>Download Dubbed WAV</button>
+                  <button type="button" class="btn btn--sm" id="btn-export-dub-video" disabled>Export Dubbed Video (.webm)</button>
                 </div>
                 <div class="status-bar"><span id="dub-status">Parses SRT timestamps, synthesizes each cue, compresses overlong lines with pitch-safe WSOLA, and masters to -16.0 LUFS.</span></div>
               </div>
@@ -182,7 +184,61 @@ Dinamik de-esser, vokal kabin erken yansımaları ve eksi on altı LUFS masterin
             </div>
           </div>
 
-          <!-- TAB 3: BLIND A/B VOICE ARENA -->
+          <!-- TAB 3: MULTITRACK MINI-DAW & PROCEDURAL SFX MIXER -->
+          <div class="daw-panel" role="tabpanel" id="dpanel-daw" aria-labelledby="dtab-daw" hidden>
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="field-label"><span>4-LANE MULTITRACK TIMELINE</span><span class="mono">AUTO-DUCKING -16 LUFS</span></div>
+                <div class="daw-lane">
+                  <span class="mono" style="font-size:0.72rem;color:var(--accent-bright)">CH 1 · HOST (L -24%)</span>
+                  <input class="studio-input" id="daw-host-text" value="VoxLoom çok kanallı stüdyoya hoş geldiniz! [breath] Bugün ses efektlerini canlı miksliyoruz." />
+                </div>
+                <div class="daw-lane">
+                  <span class="mono" style="font-size:0.72rem;color:var(--ok)">CH 2 · GUEST (R +24%)</span>
+                  <input class="studio-input" id="daw-guest-text" value="Harika! Fon yağmuru otomatik olarak konuşma altında kısılıyor ve mastering uygulanıyor." />
+                </div>
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="daw-sfx-sel">CH 3 · INTRO / TRANSITION SFX</label>
+                    <select class="studio-select" id="daw-sfx-sel">
+                      <option value="chime" selected>Studio Chime</option>
+                      <option value="whoosh">Transition Whoosh</option>
+                      <option value="notification">Broadcast Ping</option>
+                      <option value="applause">Studio Applause</option>
+                      <option value="typewriter">Typewriter</option>
+                      <option value="heartbeat">Dramatic Heartbeat</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="daw-bed-sel">CH 4 · AMBIENT BED (DUCKED)</label>
+                    <select class="studio-select" id="daw-bed-sel">
+                      <option value="rain" selected>Soft Rain Ambience (-20 dB)</option>
+                      <option value="room">Warm Studio Room Tone</option>
+                      <option value="none">No Background Bed</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <div class="field-label"><span>TIMELINE PREVIEW &amp; STEREO MASTER</span><span class="mono">24 kHz 2CH</span></div>
+                <div class="timeline-viz" aria-hidden="true">
+                  <div class="tl-bar" style="width:16%;background:#FF6238">SFX</div>
+                  <div class="tl-bar" style="width:42%;margin-left:14%;background:#D64118">CH1 HOST</div>
+                  <div class="tl-bar" style="width:40%;margin-left:56%;background:#2FD67B;color:#0B0D11">CH2 GUEST</div>
+                  <div class="tl-bar" style="width:100%;background:#2D364A">CH4 AMBIENT BED (SIDECHAIN DUCKED)</div>
+                </div>
+                <div class="chip-row">
+                  <button type="button" class="btn btn--sm" id="btn-daw-sfx-preview">Preview SFX</button>
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-daw-mix">Mix &amp; Play 4-Track Master</button>
+                  <button type="button" class="btn btn--sm" id="btn-daw-dl" disabled>Download Stereo WAV</button>
+                </div>
+                <div class="status-bar"><span id="daw-status">Mixes procedural SFX, stereo-panned Host &amp; Guest voices, and auto-ducked ambient bed in your browser.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: BLIND A/B VOICE ARENA -->
           <div class="daw-panel" role="tabpanel" id="dpanel-arena" aria-labelledby="dtab-arena" hidden>
             <div class="two-col">
               <div class="sub-card">

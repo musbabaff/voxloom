@@ -5,11 +5,13 @@ import {
   detectLang,
   encodeStereoWav,
   encodeWav,
+  exportDubbedVideo,
   genPinkNoise,
   getAudioCtx,
   masterPcm,
   normalizeText,
   parseSrtClient,
+  synthesizeSfxClient,
   synthesizeVoicePcm,
   timeStretchWsola,
 } from "./audio-core.js";
@@ -26,8 +28,8 @@ dTabs.forEach((t) =>
   }),
 );
 
-// ---- Tab 1: SRT Video Dubbing with WSOLA ----
-let dubWavUrl = null;
+// ---- Tab 1: SRT Video Dubbing with WSOLA + Single-File Video Export ----
+let dubWavUrl = null, lastDubSamples = null, lastDubSr = 24000;
 $("#dub-srt-file")?.addEventListener("change", async (e) => {
   const f = e.target.files?.[0];
   if (f) $("#dub-srt-input").value = await f.text();
@@ -86,8 +88,11 @@ $("#btn-run-dub")?.addEventListener("click", async (e) => {
     src.start();
 
     if (dubWavUrl) URL.revokeObjectURL(dubWavUrl);
+    lastDubSamples = mastered.samples;
+    lastDubSr = sr;
     dubWavUrl = URL.createObjectURL(encodeWav(mastered.samples, sr));
     $("#btn-dl-dub").disabled = false;
+    if (vid && !vid.hidden && $("#btn-export-dub-video")) $("#btn-export-dub-video").disabled = false;
     st.textContent = `Dubbed ${cues.length} cues (${(mastered.samples.length / sr).toFixed(1)}s, ${stretched} WSOLA-fitted, -16.0 LUFS).`;
   } catch (err) {
     st.textContent = `Dubbing error: ${err instanceof Error ? err.message : String(err)}`;
@@ -98,6 +103,94 @@ $("#btn-run-dub")?.addEventListener("click", async (e) => {
 $("#btn-dl-dub")?.addEventListener("click", () => {
   if (!dubWavUrl) return;
   const a = document.createElement("a"); a.href = dubWavUrl; a.download = "voxloom-dubbed.wav"; a.click();
+});
+$("#btn-export-dub-video")?.addEventListener("click", async (e) => {
+  const vid = $("#dub-video-el"), st = $("#dub-status");
+  if (!vid || vid.hidden || !lastDubSamples) { st.textContent = "Load an .MP4/.WebM video and synthesize the dub first."; return; }
+  const btn = e.currentTarget;
+  try {
+    btn.disabled = true;
+    const blob = await exportDubbedVideo(vid, lastDubSamples, lastDubSr, (pct) => { st.textContent = `Muxing dubbed video (.webm)... ${pct}%`; });
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = u; a.download = "voxloom-dubbed-video.webm"; a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 2000);
+    st.textContent = `Exported single-file dubbed video (${(blob.size / 1048576).toFixed(2)} MB .webm)!`;
+  } catch (err) {
+    st.textContent = `Video export error: ${err instanceof Error ? err.message : String(err)}`;
+  } finally { btn.disabled = false; }
+});
+
+// ---- Tab 3: Multitrack Mini-DAW & Procedural SFX Mixer ----
+let dawMixUrl = null;
+$("#btn-daw-sfx-preview")?.addEventListener("click", async () => {
+  const name = $("#daw-sfx-sel")?.value || "chime";
+  const sfx = synthesizeSfxClient(name, 24000);
+  const ctx = getAudioCtx(); if (ctx.state === "suspended") await ctx.resume();
+  const b = ctx.createBuffer(1, sfx.length, 24000);
+  b.getChannelData(0).set(sfx);
+  const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start();
+  $("#daw-status").textContent = `Previewed procedural SFX "${name}" (${(sfx.length / 24000).toFixed(2)}s, 0 external files).`;
+});
+$("#btn-daw-mix")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget, st = $("#daw-status");
+  try {
+    btn.disabled = true;
+    const sfxName = $("#daw-sfx-sel")?.value || "chime";
+    const bedMode = $("#daw-bed-sel")?.value || "rain";
+    const hostTxt = $("#daw-host-text").value.trim();
+    const guestTxt = $("#daw-guest-text").value.trim();
+    const hostV = VOICES.find((v) => v.id === "tr_fahrettin") || VOICES[0];
+    const guestV = VOICES.find((v) => v.id === "tr_dfki") || VOICES[1] || VOICES[0];
+
+    st.textContent = "Synthesizing CH1 Host...";
+    const r1 = await synthesizeVoicePcm(normalizeText(hostTxt, hostV.lang).normalized, hostV, 1.0, (m) => { st.textContent = m; });
+    const sr = r1.sampleRate;
+    st.textContent = "Synthesizing CH2 Guest...";
+    const r2 = await synthesizeVoicePcm(normalizeText(guestTxt, guestV.lang).normalized, guestV, 1.0, (m) => { st.textContent = m; });
+
+    const sfx = synthesizeSfxClient(sfxName, sr);
+    const gap = Math.round(sr * 0.25);
+    const total = sfx.length + r1.pcm.length + gap + r2.pcm.length + Math.round(sr * 0.4);
+    const left = new Float32Array(total), right = new Float32Array(total);
+
+    // Bed layer (sidechain ducked where voice is active)
+    if (bedMode !== "none") {
+      const bed = genPinkNoise(total, sr, bedMode === "rain" ? -24 : -48, 0x424544);
+      for (let i = 0; i < total; i++) { left[i] = bed[i]; right[i] = bed[i]; }
+    }
+    // CH3 SFX center
+    for (let i = 0; i < sfx.length && i < total; i++) { left[i] += sfx[i] * 0.7; right[i] += sfx[i] * 0.7; }
+    // CH1 Host left -24%
+    const s1 = Math.round(sfx.length * 0.75);
+    for (let i = 0; i < r1.pcm.length && s1 + i < total; i++) {
+      left[s1 + i] = left[s1 + i] * 0.25 + r1.pcm[i] * 0.85;
+      right[s1 + i] = right[s1 + i] * 0.25 + r1.pcm[i] * 0.52;
+    }
+    // CH2 Guest right +24%
+    const s2 = s1 + r1.pcm.length + gap;
+    for (let i = 0; i < r2.pcm.length && s2 + i < total; i++) {
+      left[s2 + i] = left[s2 + i] * 0.25 + r2.pcm[i] * 0.52;
+      right[s2 + i] = right[s2 + i] * 0.25 + r2.pcm[i] * 0.85;
+    }
+
+    const mL = masterPcm(left, sr, "warm").samples;
+    const mR = masterPcm(right, sr, "warm").samples;
+    const ctx = getAudioCtx(); if (ctx.state === "suspended") await ctx.resume();
+    const sBuf = ctx.createBuffer(2, mL.length, sr);
+    sBuf.getChannelData(0).set(mL); sBuf.getChannelData(1).set(mR);
+    const src = ctx.createBufferSource(); src.buffer = sBuf; src.connect(ctx.destination); src.start();
+
+    if (dawMixUrl) URL.revokeObjectURL(dawMixUrl);
+    dawMixUrl = URL.createObjectURL(encodeStereoWav(mL, mR, sr));
+    $("#btn-daw-dl").disabled = false;
+    st.textContent = `4-track stereo master ready (${(mL.length / sr).toFixed(1)}s, SFX "${sfxName}" + ducked "${bedMode}" bed, -16.0 LUFS).`;
+  } catch (err) {
+    st.textContent = `DAW mix error: ${err instanceof Error ? err.message : String(err)}`;
+  } finally { btn.disabled = false; }
+});
+$("#btn-daw-dl")?.addEventListener("click", () => {
+  if (!dawMixUrl) return;
+  const a = document.createElement("a"); a.href = dawMixUrl; a.download = "voxloom-multitrack-master.wav"; a.click();
 });
 
 // ---- Tab 2: NotebookLM-style Article -> Stereo Podcast ----

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoxLoom OBS &amp; Streamer TTS Overlay: Live Lip-Sync Alerts</title>
+  <meta name="description" content="Transparent OBS Studio, Twitch, and YouTube Live Browser Source TTS overlay with animated lip-sync viseme avatar and local neural speech." />
+  <link rel="canonical" href="https://musbabaff.github.io/voxloom/overlay.html" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VoxLoom OBS &amp; Streamer TTS Overlay" />
+  <meta property="og:description" content="Transparent OBS Browser Source TTS overlay with animated lip-sync avatar and local Turkish/English neural voices." />
+  <meta property="og:image" content="https://musbabaff.github.io/voxloom/og.png" />
+  <meta property="og:url" content="https://musbabaff.github.io/voxloom/overlay.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="./fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body.obs-transparent { background: transparent !important; }
+    body.obs-transparent .obs-chrome { display: none !important; }
+    .overlay-stage {
+      min-height: 360px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 28px;
+      border-radius: 10px;
+      border: 1px dashed var(--line-strong);
+      background:
+        repeating-conic-gradient(rgba(128,136,152,0.08) 0% 25%, transparent 0% 50%) 50% / 22px 22px,
+        var(--ground-2);
+    }
+    body.obs-transparent .overlay-stage {
+      min-height: 100vh;
+      border: 0;
+      background: transparent;
+      padding: 40px;
+    }
+    .alert-dock {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      max-width: 760px;
+      width: 100%;
+      padding: 16px 22px;
+      border-radius: 14px;
+      background: rgba(11, 13, 17, 0.92);
+      border: 1px solid rgba(255, 98, 56, 0.65);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
+      color: #F2F4F8;
+      opacity: 0.96;
+      transform: translateY(0);
+      transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+    }
+    .alert-dock.is-idle { opacity: 0.68; }
+    body.obs-transparent .alert-dock.is-idle { opacity: 0; transform: translateY(18px); }
+    .alert-avatar {
+      flex-shrink: 0;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: #141821;
+      border: 2px solid #FF6238;
+      display: grid;
+      place-items: center;
+    }
+    .alert-meta {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #FF6238;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .alert-msg {
+      font-family: var(--font-display);
+      font-size: 1.28rem;
+      line-height: 1.3;
+      color: #F2F4F8;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link obs-chrome" href="#main">Skip to main content</a>
+
+  <header class="site-header obs-chrome">
+    <div class="scale-strip" aria-hidden="true"></div>
+    <div class="wrap header-inner">
+      <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span><span class="brand-ver">v0.9.0</span></a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
+        <a class="nav-link nav-link--hide-sm" href="./studio.html" data-i18n="nav_studio">Voice Studio</a>
+        <a class="nav-link nav-link--hide-sm" href="./dubbing.html" data-i18n="nav_dubbing">Dubbing &amp; Podify</a>
+        <a class="nav-link nav-link--hide-sm" href="./voices.html" data-i18n="nav_voices">Voices</a>
+        <a class="nav-link nav-link--hide-sm" href="./api.html" data-i18n="nav_api">API &amp; CLI</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true"><span class="theme-dot" aria-hidden="true"></span><span data-theme-label>Dark</span><span class="sr-only"> theme</span></button>
+        <label class="sr-only" for="ui-lang">Interface language</label>
+        <select class="lang-select" id="ui-lang" data-lang-select aria-label="Interface language"><option value="en" selected>EN</option></select>
+        <a class="nav-link nav-link--accent" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+    <nav class="mobile-subnav" aria-label="Page navigation">
+      <div class="wrap mobile-subnav-inner">
+        <a href="./">Overview</a>
+        <a href="./studio.html">Studio</a>
+        <a href="./dubbing.html">Dubbing</a>
+        <a href="./voices.html">Voices</a>
+        <a href="./api.html">API</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero hero--compact obs-chrome">
+      <div class="wrap">
+        <div class="spec-tag">OBS STUDIO · TWITCH · YOUTUBE LIVE BROWSER SOURCE</div>
+        <h1 style="margin-top:14px">Streamer TTS &amp; Lip-Sync Overlay</h1>
+        <p class="hero-lead" style="margin-top:10px">
+          Add this page as a transparent 1920x1080 Browser Source in OBS Studio to speak viewer alerts in natural Turkish or English with a live animated viseme avatar.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:30px">
+      <div class="wrap">
+        <div class="console-card obs-chrome" style="margin-bottom:20px">
+          <div class="daw-panel">
+            <div class="two-col">
+              <div class="sub-card">
+                <div class="row-2">
+                  <div>
+                    <label class="field-label" for="obs-sender">VIEWER / DONOR NAME</label>
+                    <input class="studio-input" id="obs-sender" value="@mustafa · ₺100" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="obs-voice">OVERLAY VOICE</label>
+                    <select class="studio-select" id="obs-voice">
+                      <option value="tr_fahrettin" selected>tr_fahrettin (Turkish WASM)</option>
+                      <option value="tr_dfki">tr_dfki (Turkish Broadcast)</option>
+                      <option value="af_heart">af_heart (English WebGPU)</option>
+                      <option value="am_michael">am_michael (English Baritone)</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="field-label" for="obs-msg">TEST ALERT MESSAGE</label>
+                <input class="studio-input" id="obs-msg" value="Harika yayın! VoxLoom açık kaynak Türkçe ses motoruyla canlı bağlandım!" />
+                <div class="chip-row">
+                  <button type="button" class="btn btn--primary btn--sm" id="btn-obs-test">Trigger Test Alert</button>
+                  <button type="button" class="btn btn--sm" id="btn-obs-copy">Copy OBS Browser Source URL</button>
+                </div>
+              </div>
+
+              <div class="sub-card">
+                <label class="field-label" for="obs-url-preview">OBS BROWSER SOURCE URL (TRANSPARENT MODE)</label>
+                <div class="status-bar"><code id="obs-url-preview"></code></div>
+                <div class="status-bar"><span id="obs-status">Ready. In OBS add Browser Source (1920x1080) with ?bg=transparent, or trigger live alerts from your bot via BroadcastChannel / WebSocket.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="overlay-stage">
+          <div class="alert-dock is-idle" id="alert-dock" aria-live="polite">
+            <div class="alert-avatar" aria-hidden="true">
+              <svg viewBox="0 0 100 100" width="66" height="66">
+                <circle cx="50" cy="50" r="44" fill="#0B0D11" stroke="#2D364A" stroke-width="2" />
+                <circle cx="35" cy="39" r="4" fill="#F2F4F8" />
+                <circle cx="65" cy="39" r="4" fill="#F2F4F8" />
+                <path id="obs-mouth" d="M 28 62 Q 50 58 72 62 Q 50 66 28 62 Z" fill="#FF6238" />
+              </svg>
+            </div>
+            <div style="min-width:0">
+              <div class="alert-meta" id="obs-dock-meta">VOXLOOM LIVE ALERT · READY</div>
+              <div class="alert-msg" id="obs-dock-text">Harika yayın! VoxLoom açık kaynak Türkçe ses motoruyla canlı bağlandım!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer obs-chrome">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span>voxloom</span></a>
+          <p style="margin-top:8px;max-width:48ch;font-size:0.86rem" data-i18n="footer_desc">
+            MIT-licensed open-weight multilingual TTS platform, acoustic mastering DSP, and studio workstation by Mustafa Babayev.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a class="footer-link" href="./">Overview</a>
+          <a class="footer-link" href="./studio.html">Voice Studio</a>
+          <a class="footer-link" href="./dubbing.html">Dubbing &amp; Podify</a>
+          <a class="footer-link" href="./voices.html">Voices</a>
+          <a class="footer-link" href="./api.html">API &amp; CLI</a>
+          <a class="footer-link" href="https://github.com/musbabaff/voxloom" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-link" href="https://www.npmjs.com/package/voxloom" target="_blank" rel="noopener noreferrer">npm</a>
+        </div>
+      </div>
+      <p class="footer-note">Zero-account OBS Browser Source overlay powered by client-side VoxLoom ONNX &amp; WebGPU.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./shell.js"></script>
+  <script type="module" src="./overlay-app.js"></script>
+</body>
+</html>

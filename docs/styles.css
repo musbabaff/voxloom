@@ -1150,6 +1150,27 @@ code { font-family: var(--font-mono); }
   border: 1px solid rgba(255, 98, 56, 0.35);
 }
 
+.timeline-viz {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--monitor-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.tl-bar {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #F2F4F8;
+  padding: 5px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.daw-lane { display: grid; gap: 5px; }
+
 /* Footer */
 .site-footer {
   padding: 44px 0 56px;
