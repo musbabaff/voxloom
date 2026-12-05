@@ -1,4 +1,5 @@
 import type {
+  EnvironmentPreset,
   ExpressiveStyle,
   MasteringMetrics,
   MasteringOptions,
@@ -842,8 +843,11 @@ export function masterAudio(
   if (useCompressor) {
     buf = applyVocalCompressor(buf, sampleRate);
   }
-  if (useAmbience) {
+  if (useAmbience && (!options.environment || options.environment === "booth")) {
     buf = applyStudioAmbience(buf, sampleRate, profile === "intimate" ? -23 : -26);
+  }
+  if (options.environment && options.environment !== "none" && options.environment !== "booth") {
+    buf = applyEnvironmentPreset(buf, sampleRate, options.environment);
   }
 
   const preLufs = measureLufs(buf, sampleRate);
@@ -871,5 +875,178 @@ export function masterAudio(
       peakDb: Number.isFinite(peakDb) ? Number(peakDb.toFixed(2)) : -96,
       durationSec,
     },
+  };
+}
+
+// ─── DSP v3: Acoustic Environment Presets & Voice Isolator (v0.8.0) ─────────
+
+/**
+ * Applies physical acoustic environment coloration:
+ * - `booth`: subtle treated studio reflections
+ * - `radio`: FM broadcast warmth, presence, and mild analog saturation
+ * - `telephone`: 300-3400 Hz narrowband telephony bandpass + crisp drive
+ * - `hall`: algorithmic multi-tap conference/auditorium early & diffuse reflections
+ * - `asmr`: ultra-close proximity warmth + delicate airy presence
+ */
+export function applyEnvironmentPreset(
+  samples: Float32Array,
+  sampleRate: number,
+  preset: EnvironmentPreset,
+): Float32Array {
+  if (samples.length === 0 || preset === "none") return new Float32Array(samples);
+  if (preset === "booth") return applyStudioAmbience(samples, sampleRate, -24);
+
+  if (preset === "radio") {
+    let x = applyBiquad(samples, designBiquad("lowshelf", sampleRate, 130, 0.7, 3.0));
+    x = applyBiquad(x, designBiquad("peaking", sampleRate, 3100, 1.1, 2.4));
+    x = applyVocalCompressor(x, sampleRate, { thresholdDb: -21, ratio: 3.6, makeupDb: 1.5 });
+    const out = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      out[i] = Math.tanh((x[i] ?? 0) * 1.18) / 1.12;
+    }
+    return out;
+  }
+
+  if (preset === "telephone") {
+    let x = applyBiquad(samples, designBiquad("highpass", sampleRate, 320, 0.85));
+    x = applyBiquad(x, designBiquad("lowpass", sampleRate, 3300, 0.85));
+    x = applyBiquad(x, designBiquad("peaking", sampleRate, 1650, 1.4, 3.2));
+    const out = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      out[i] = Math.tanh((x[i] ?? 0) * 1.35) * 0.86;
+    }
+    return out;
+  }
+
+  if (preset === "hall") {
+    const taps: ReadonlyArray<readonly [number, number]> = [
+      [23, 0.14],
+      [37, 0.12],
+      [59, 0.1],
+      [83, 0.08],
+      [113, 0.06],
+      [149, 0.045],
+    ];
+    const damped = applyBiquad(samples, designBiquad("lowpass", sampleRate, 3800, 0.7));
+    const out = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      let wet = 0;
+      for (const [ms, gain] of taps) {
+        const d = Math.round((ms / 1000) * sampleRate);
+        if (i >= d) wet += (damped[i - d] ?? 0) * gain;
+      }
+      out[i] = (samples[i] ?? 0) * 0.88 + wet;
+    }
+    return out;
+  }
+
+  // asmr: close proximity bass bloom + silky air shelf
+  let x = applyBiquad(samples, designBiquad("lowshelf", sampleRate, 145, 0.75, 3.2));
+  x = applyBiquad(x, designBiquad("highshelf", sampleRate, 8800, 0.7, 2.8));
+  return applyStudioAmbience(x, sampleRate, -30);
+}
+
+export interface VoiceIsolatorOptions {
+  /** Attenuation applied during background-noise gaps in dB (default -28). */
+  readonly noiseReductionDb?: number;
+  /** Target loudness after isolation (default -16.0 LUFS). */
+  readonly targetLufs?: number;
+  /** Mastering profile applied after denoising (default 'warm'). */
+  readonly profile?: MasteringProfile;
+}
+
+export interface VoiceIsolatorResult {
+  readonly samples: Float32Array;
+  readonly sampleRate: number;
+  readonly noiseFloorDb: number;
+  readonly speechPeakDb: number;
+  readonly metrics: MasteringMetrics;
+}
+
+/**
+ * Pure-TypeScript Studio Voice Isolator: cleans noisy microphone recordings via
+ * sub-rumble high-pass filtering, adaptive 15 ms noise-floor tracking, smooth
+ * soft-knee noise expansion/gating, de-essing, and -16 LUFS broadcast mastering.
+ */
+export function isolateVoice(
+  samples: Float32Array,
+  sampleRate: number,
+  options: VoiceIsolatorOptions = {},
+): VoiceIsolatorResult {
+  const reductionDb = Math.max(-48, Math.min(-6, options.noiseReductionDb ?? -28));
+  const floorGain = Math.pow(10, reductionDb / 20);
+
+  // 1. Strip sub-85 Hz desk/HVAC rumble and ultra-high hiss > 11.5 kHz
+  let clean = removeDcOffset(samples, sampleRate);
+  clean = applyBiquad(clean, designBiquad("highpass", sampleRate, 85, 0.85));
+  clean = applyBiquad(clean, designBiquad("highpass", sampleRate, 85, 0.85));
+  if (sampleRate > 24000) {
+    clean = applyBiquad(clean, designBiquad("lowpass", sampleRate, 11500, 0.75));
+  }
+
+  // 2. Measure 15 ms frame RMS distribution to estimate background noise floor automatically
+  const frameLen = Math.max(64, Math.round(sampleRate * 0.015));
+  const numFrames = Math.max(1, Math.ceil(clean.length / frameLen));
+  const frameRms: number[] = [];
+  for (let f = 0; f < numFrames; f++) {
+    const start = f * frameLen;
+    const end = Math.min(clean.length, start + frameLen);
+    let sum = 0;
+    for (let i = start; i < end; i++) {
+      const s = clean[i] ?? 0;
+      sum += s * s;
+    }
+    frameRms.push(Math.sqrt(sum / Math.max(1, end - start)));
+  }
+
+  const sorted = [...frameRms].sort((a, b) => a - b);
+  const p15 = sorted[Math.floor(sorted.length * 0.15)] ?? 1e-5;
+  const p92 = sorted[Math.floor(sorted.length * 0.92)] ?? 0.1;
+  const noiseFloorDb = Number((20 * Math.log10(Math.max(1e-6, p15))).toFixed(2));
+  const speechPeakDb = Number((20 * Math.log10(Math.max(1e-6, p92))).toFixed(2));
+
+  // Gate threshold sits gracefully between ambient noise floor and speech body
+  const openThresh = Math.max(p15 * 2.4, p92 * 0.06);
+  const closeThresh = openThresh * 0.45;
+  const attackCoeff = Math.exp(-1 / Math.max(1, sampleRate * 0.006));
+  const releaseCoeff = Math.exp(-1 / Math.max(1, sampleRate * 0.095));
+
+  const gated = new Float32Array(clean.length);
+  let envGain = floorGain;
+  for (let f = 0; f < numFrames; f++) {
+    const rms = frameRms[f] ?? 0;
+    let targetGain: number;
+    if (rms >= openThresh) {
+      targetGain = 1.0;
+    } else if (rms <= closeThresh) {
+      targetGain = floorGain;
+    } else {
+      const t = (rms - closeThresh) / Math.max(1e-9, openThresh - closeThresh);
+      targetGain = floorGain + (1 - floorGain) * (t * t);
+    }
+    const start = f * frameLen;
+    const end = Math.min(clean.length, start + frameLen);
+    for (let i = start; i < end; i++) {
+      const coeff = targetGain > envGain ? attackCoeff : releaseCoeff;
+      envGain = coeff * envGain + (1 - coeff) * targetGain;
+      gated[i] = (clean[i] ?? 0) * envGain;
+    }
+  }
+
+  const mastered = masterAudio(gated, sampleRate, {
+    enabled: true,
+    profile: options.profile ?? "warm",
+    targetLufs: options.targetLufs ?? -16.0,
+    deEsser: true,
+    compressor: true,
+    studioAmbience: false,
+  });
+
+  return {
+    samples: mastered.samples,
+    sampleRate,
+    noiseFloorDb,
+    speechPeakDb,
+    metrics: mastered.metrics,
   };
 }

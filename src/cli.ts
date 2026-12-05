@@ -9,25 +9,31 @@ import { dubSubtitles } from "./dubbing.js";
 import {
   AhenkBackend,
   ChatterboxBackend,
+  CsmBackend,
+  F5TtsBackend,
   KokoroBackend,
   OpenAICompatibleBackend,
+  OrpheusBackend,
   PiperBackend,
   Qwen3TtsBackend,
   VoxLoom,
 } from "./engine.js";
+import { isolateVoice } from "./dsp.js";
 import { generateHookConfig, installAgentHook, type AgentHookTarget } from "./hooks.js";
 import { loadLexiconFile } from "./lexicon.js";
 import { runMcpStdioServer } from "./mcp.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { podifySource } from "./podify.js";
 import { getDefaultModelsDir, listPullableVoices, listPulledModels, pullVoiceModel } from "./pull.js";
+import { VOICE_RECIPES } from "./recipes.js";
 import { startVoxLoomServer } from "./server.js";
-import type { AudioFormat, BackendId, MasteringProfile, TtsBackend } from "./types.js";
+import { listSfxNames, synthesizeSfx, type SfxName } from "./sfx.js";
+import type { AudioFormat, BackendId, EnvironmentPreset, MasteringProfile, TtsBackend } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
-import { decodeWav } from "./wav.js";
+import { decodeWav, encodeWav } from "./wav.js";
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -98,6 +104,7 @@ const BOOL_FLAGS = new Set([
   "stereo",
   "default-lexicon",
   "force",
+  "auto-prosody",
 ]);
 
 function parseArgv(argv: readonly string[]): ParsedArgs {
@@ -158,6 +165,18 @@ function buildEngineFromFlags(flags: Record<string, string | boolean>): VoxLoom 
   const ahenkUrl = typeof flags["ahenk-url"] === "string" ? flags["ahenk-url"] : process.env["VOXLOOM_AHENK_URL"];
   if (ahenkUrl) {
     backends.push(new AhenkBackend({ baseUrl: ahenkUrl }));
+  }
+  const orpheusUrl = typeof flags["orpheus-url"] === "string" ? flags["orpheus-url"] : process.env["VOXLOOM_ORPHEUS_URL"];
+  if (orpheusUrl) {
+    backends.push(new OrpheusBackend({ baseUrl: orpheusUrl }));
+  }
+  const csmUrl = typeof flags["csm-url"] === "string" ? flags["csm-url"] : process.env["VOXLOOM_CSM_URL"];
+  if (csmUrl) {
+    backends.push(new CsmBackend({ baseUrl: csmUrl }));
+  }
+  const f5Url = typeof flags["f5-url"] === "string" ? flags["f5-url"] : process.env["VOXLOOM_F5_URL"];
+  if (f5Url) {
+    backends.push(new F5TtsBackend({ baseUrl: f5Url }));
   }
   const openaiUrl = typeof flags["openai-url"] === "string" ? flags["openai-url"] : process.env["VOXLOOM_OPENAI_URL"];
   if (openaiUrl) {
@@ -344,6 +363,50 @@ export async function runCli(
       return 0;
     }
 
+    if (command === "isolate") {
+      const inArg = positional[1];
+      if (!inArg) {
+        err("Usage: voxloom isolate <noisy.wav> [--out clean.wav] [--profile warm|intimate|broadcast]\n");
+        return 1;
+      }
+      const raw = decodeWav(new Uint8Array(await readFile(resolve(inArg))));
+      const profile = typeof flags["profile"] === "string" ? (flags["profile"] as MasteringProfile) : "warm";
+      const iso = isolateVoice(raw.samples, raw.sampleRate, { profile });
+      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : "isolated.wav");
+      await writeFile(outPath, encodeWav(iso.samples, iso.sampleRate));
+      out(`Isolated speech -> ${outPath} (noise floor ${iso.noiseFloorDb} dBFS, output ${iso.metrics.outputLufs} LUFS, peak ${iso.metrics.peakDb} dB)\n`);
+      return 0;
+    }
+
+    if (command === "sfx") {
+      const rawName = (positional[1] ?? "whoosh").toLowerCase();
+      if (rawName === "list") {
+        out(`Available procedural SFX: ${listSfxNames().join(", ")}\n`);
+        return 0;
+      }
+      if (!listSfxNames().includes(rawName as SfxName)) {
+        err(`Unknown SFX '${rawName}'. Available: ${listSfxNames().join(", ")}\n`);
+        return 1;
+      }
+      const sfx = synthesizeSfx(rawName as SfxName, 24000);
+      const outPath = resolve(typeof flags["out"] === "string" ? flags["out"] : `${rawName}.wav`);
+      await writeFile(outPath, encodeWav(sfx.samples, sfx.sampleRate));
+      out(`Synthesized SFX '${sfx.name}' (${sfx.durationSec}s) -> ${outPath}\n`);
+      return 0;
+    }
+
+    if (command === "recipes") {
+      if (flags["json"]) {
+        out(`${JSON.stringify(VOICE_RECIPES, null, 2)}\n`);
+        return 0;
+      }
+      out(`Curated Studio Voice Recipes (${VOICE_RECIPES.length}):\n`);
+      for (const r of VOICE_RECIPES) {
+        out(`  ${r.id.padEnd(22)} ${r.voice.padEnd(14)} ${r.profile.padEnd(10)} env=${r.environment.padEnd(10)} ${r.title}\n`);
+      }
+      return 0;
+    }
+
     if (command === "speak") {
       const text = positional.slice(1).join(" ").trim();
       if (!text) {
@@ -365,6 +428,8 @@ export async function runCli(
         emotion: typeof flags["emotion"] === "string" ? flags["emotion"] : undefined,
         exaggeration: typeof flags["exaggeration"] === "string" ? Number(flags["exaggeration"]) : undefined,
         referenceAudio: typeof flags["ref-audio"] === "string" ? flags["ref-audio"] : undefined,
+        autoProsody: flags["auto-prosody"] === true,
+        environment: typeof flags["env"] === "string" ? (flags["env"] as EnvironmentPreset) : undefined,
         master: flags["no-master"] ? false : profile ? { enabled: true, profile } : true,
         normalize: !flags["no-normalize"],
       });

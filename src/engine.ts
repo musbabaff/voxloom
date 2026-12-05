@@ -16,6 +16,7 @@ import {
 } from "./dsp.js";
 import { detectLanguage } from "./lang.js";
 import { normalizeSpeechText } from "./normalizer.js";
+import { directProsody, suggestChunkMicroTempo } from "./prosody.js";
 import { getDefaultModelsDir } from "./pull.js";
 import { buildSubtitleCues, formatSrt, formatVtt, type TimedSpeechSegment } from "./subtitles.js";
 import type {
@@ -489,6 +490,141 @@ export class AhenkBackend implements TtsBackend {
   }
 }
 
+/**
+ * Orpheus-TTS 3B backend (Apache-2.0) supporting natural human paralinguistic cues
+ * (`<laugh>`, `<sigh>`, `<gasp>`, `<chuckle>`, `<yawn>`).
+ */
+export class OrpheusBackend implements TtsBackend {
+  public readonly id: BackendId = "orpheus";
+  public readonly label = "Orpheus-TTS 3B (Paralinguistic Human Speech)";
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+
+  public constructor(options: { readonly baseUrl: string; readonly apiKey?: string }) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.apiKey = options.apiKey;
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("orpheus_") || getVoice(voiceId)?.backend === "orpheus";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+  }): Promise<AudioBufferData> {
+    const voice = params.voice.replace(/^orpheus_/, "") || "tara";
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+    const res = await fetch(`${this.baseUrl}/v1/audio/speech`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: "orpheus",
+        input: params.text,
+        voice,
+        speed: params.speed,
+        response_format: "wav",
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Orpheus-TTS backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
+/**
+ * Sesame CSM-1B conversational speech backend (Apache-2.0) that forwards recent
+ * dialogue turn history so prosody responds naturally to the previous speaker.
+ */
+export class CsmBackend implements TtsBackend {
+  public readonly id: BackendId = "csm";
+  public readonly label = "Sesame CSM-1B (Context-Aware Dialogue)";
+  private readonly baseUrl: string;
+  private readonly history: Array<{ readonly speaker: number; readonly text: string }> = [];
+
+  public constructor(options: { readonly baseUrl: string }) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("csm_") || getVoice(voiceId)?.backend === "csm";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+  }): Promise<AudioBufferData> {
+    const speaker = params.voice.endsWith("_1") ? 1 : 0;
+    const res = await fetch(`${this.baseUrl}/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: params.text,
+        speaker,
+        context: this.history.slice(-4),
+        max_audio_length_ms: 15000,
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Sesame CSM-1B backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    this.history.push({ speaker, text: params.text });
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
+/**
+ * F5-TTS / Fish Speech S1 zero-shot cloning HTTP backend (MIT / Apache-2.0).
+ */
+export class F5TtsBackend implements TtsBackend {
+  public readonly id: BackendId = "f5";
+  public readonly label = "F5-TTS / Fish Speech S1 (Zero-Shot Cloning)";
+  private readonly baseUrl: string;
+  private readonly defaultRefAudio?: string;
+
+  public constructor(options: { readonly baseUrl: string; readonly defaultRefAudio?: string }) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.defaultRefAudio = options.defaultRefAudio;
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("f5_") || voiceId.startsWith("fish_") || getVoice(voiceId)?.backend === "f5";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+    referenceAudio?: string;
+  }): Promise<AudioBufferData> {
+    const res = await fetch(`${this.baseUrl}/tts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        gen_text: params.text,
+        voice: params.voice,
+        language: params.lang,
+        speed: params.speed,
+        ref_audio: params.referenceAudio ?? this.defaultRefAudio ?? null,
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`F5-TTS / Fish backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
 export type CustomSynthFn = (params: {
   text: string;
   voice: string;
@@ -641,10 +777,11 @@ export class VoxLoom {
             }
           : { ...this.defaultNormalize, lang: rawLang, ...(baseLexicon ? { lexicon: baseLexicon } : {}) };
 
+    const sourceText = request.autoProsody ? directProsody(request.text, rawLang).text : request.text;
     const norm =
       normOpt === false
-        ? { original: request.text, normalized: request.text, lang: rawLang, transformations: [] as string[] }
-        : normalizeSpeechText(request.text, normOpt);
+        ? { original: request.text, normalized: sourceText, lang: rawLang, transformations: [] as string[] }
+        : normalizeSpeechText(sourceText, normOpt);
 
     const resolved = resolveVoice(request.voice ?? this.defaultVoice, norm.lang);
     const backend = this.selectBackend(resolved.voiceId, norm.lang, request.backend);
@@ -655,8 +792,16 @@ export class VoxLoom {
       request.master === false
         ? { enabled: false }
         : typeof request.master === "object"
-          ? { ...this.defaultMastering, ...request.master }
-          : { ...this.defaultMastering, enabled: true };
+          ? {
+              ...this.defaultMastering,
+              ...request.master,
+              ...(request.environment ? { environment: request.environment } : {}),
+            }
+          : {
+              ...this.defaultMastering,
+              enabled: true,
+              ...(request.environment ? { environment: request.environment } : {}),
+            };
 
     return { norm, resolved, backend, chunks, speed, masterCfg };
   }
@@ -708,11 +853,12 @@ export class VoxLoom {
       }
 
       const chunkStyle: ExpressiveStyle | undefined = chunk.style;
+      const baseChunkSpeed = request.autoProsody ? suggestChunkMicroTempo(chunk.text, speed) : speed;
       const effectiveSpeed =
-        chunkStyle === "whisper" ? Math.max(0.6, speed * 0.9)
-        : chunkStyle === "excited" ? Math.min(1.6, speed * 1.07)
-        : chunkStyle === "calm" ? Math.max(0.65, speed * 0.93)
-        : speed;
+        chunkStyle === "whisper" ? Math.max(0.6, baseChunkSpeed * 0.9)
+        : chunkStyle === "excited" ? Math.min(1.6, baseChunkSpeed * 1.07)
+        : chunkStyle === "calm" ? Math.max(0.65, baseChunkSpeed * 0.93)
+        : baseChunkSpeed;
 
       const stylePrompt =
         chunkStyle && !request.instruct

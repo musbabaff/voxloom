@@ -4,10 +4,15 @@ export type BackendId =
   | "chatterbox"
   | "qwen3"
   | "ahenk"
+  | "orpheus"
+  | "csm"
+  | "f5"
   | "openai"
   | "custom";
 
 export type MasteringProfile = "warm" | "broadcast" | "intimate" | "natural" | "raw";
+
+export type EnvironmentPreset = "none" | "booth" | "radio" | "telephone" | "hall" | "asmr";
 
 export type ExpressiveStyle = "neutral" | "whisper" | "excited" | "calm";
 
@@ -109,6 +114,8 @@ export interface MasteringOptions {
   readonly deEsser?: boolean;
   /** Apply subtle treated vocal-booth early reflections to eliminate dry vacuum sterility. Default: true. */
   readonly studioAmbience?: boolean;
+  /** Optional acoustic environment preset: 'none' | 'booth' | 'radio' | 'telephone' | 'hall' | 'asmr'. */
+  readonly environment?: EnvironmentPreset;
   /** Apply gentle studio vocal compression for natural syllable cohesion. Default: true. */
   readonly compressor?: boolean;
   /** Add subtle studio room-tone (-62 dBFS) during stitched pauses. Default: true. */
@@ -161,8 +168,12 @@ export interface SynthesisRequest {
   readonly exaggeration?: number;
   /** Optional CFG pacing weight 0.1-1.0 (Chatterbox Multilingual). */
   readonly cfgWeight?: number;
-  /** Optional path or URL to a 3-10s reference voice clip for zero-shot cloning (Qwen3-TTS / Chatterbox). */
+  /** Optional path or URL to a 3-10s reference voice clip for zero-shot cloning (Qwen3-TTS / Chatterbox / F5-TTS). */
   readonly referenceAudio?: string;
+  /** Enable Auto-Prosody Director (injects natural breaths, clause pauses, and micro-tempo variation). */
+  readonly autoProsody?: boolean;
+  /** Optional acoustic environment preset applied during studio mastering. */
+  readonly environment?: EnvironmentPreset;
 }
 
 export interface SynthesisResult {

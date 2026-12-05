@@ -7,12 +7,14 @@ import { VoxLoom } from "./engine.js";
 import { normalizeSpeechText } from "./normalizer.js";
 import { podifySource } from "./podify.js";
 import { listPullableVoices, listPulledModels, pullVoiceModel } from "./pull.js";
-import type { AudioFormat, BackendId, MasteringProfile } from "./types.js";
+import { VOICE_RECIPES } from "./recipes.js";
+import { listSfxNames, synthesizeSfx, type SfxName } from "./sfx.js";
+import type { AudioFormat, BackendId, EnvironmentPreset, MasteringProfile } from "./types.js";
 import { generateVisemes } from "./visemes.js";
 import { ELEVENLABS_VOICE_ALIASES, listVoices, OPENAI_VOICE_ALIASES, VOICE_CATALOG } from "./voices.js";
-import { encodeAlaw, encodeMulaw, encodePcm16, getAudioContentType } from "./wav.js";
+import { decodeWav, encodeAlaw, encodeMulaw, encodePcm16, encodeWav, getAudioContentType } from "./wav.js";
 import { attachVoxLoomWebSocket } from "./ws.js";
-import { resamplePcm } from "./dsp.js";
+import { isolateVoice, resamplePcm } from "./dsp.js";
 
 export interface VoxLoomServerOptions {
   readonly engine?: VoxLoom;
@@ -192,11 +194,54 @@ async function handleRequest(
       sendJson(res, 200, {
         status: "ok",
         service: "voxloom",
-        version: "0.7.0",
+        version: "0.8.0",
         voices: VOICE_CATALOG.length,
+        recipes: VOICE_RECIPES.length,
         websocket: "/v1/text-to-speech/:voice_id/stream-input",
         cache: engine.getCacheStats() ?? null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && path === "/v1/recipes") {
+      sendJson(res, 200, { recipes: VOICE_RECIPES, total: VOICE_RECIPES.length });
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/audio/sfx") {
+      const body = await readJsonBody(req, maxBodyBytes);
+      const rawName = typeof body["name"] === "string" ? body["name"].toLowerCase() : "whoosh";
+      const valid = listSfxNames().includes(rawName as SfxName) ? (rawName as SfxName) : "whoosh";
+      const dur = typeof body["durationSec"] === "number" ? Math.max(0.1, Math.min(10, body["durationSec"])) : undefined;
+      const sr = typeof body["sampleRate"] === "number" ? body["sampleRate"] : 24000;
+      const sfx = synthesizeSfx(valid, sr, dur);
+      const wav = encodeWav(sfx.samples, sfx.sampleRate);
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Content-Length", wav.byteLength);
+      res.end(Buffer.from(wav));
+      return;
+    }
+
+    if (req.method === "POST" && path === "/v1/audio/isolate") {
+      const body = await readJsonBody(req, maxBodyBytes * 8);
+      const b64 = typeof body["audioBase64"] === "string" ? body["audioBase64"] : "";
+      if (!b64) {
+        sendJson(res, 400, { error: { message: "Field 'audioBase64' (base64 WAV) is required." } });
+        return;
+      }
+      const decoded = decodeWav(new Uint8Array(Buffer.from(b64, "base64")));
+      const iso = isolateVoice(decoded.samples, decoded.sampleRate, {
+        noiseReductionDb: typeof body["noiseReductionDb"] === "number" ? body["noiseReductionDb"] : -28,
+        profile: typeof body["profile"] === "string" ? (body["profile"] as MasteringProfile) : "warm",
+      });
+      const wav = encodeWav(iso.samples, iso.sampleRate);
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Content-Length", wav.byteLength);
+      res.setHeader("X-VoxLoom-Noise-Floor-Db", String(iso.noiseFloorDb));
+      res.setHeader("X-VoxLoom-Lufs", String(iso.metrics.outputLufs));
+      res.end(Buffer.from(wav));
       return;
     }
 
@@ -527,6 +572,8 @@ async function handleRequest(
       const exaggeration = typeof body["exaggeration"] === "number" ? body["exaggeration"] : undefined;
       const cfgWeight = typeof body["cfg_weight"] === "number" ? body["cfg_weight"] : undefined;
       const referenceAudio = typeof body["reference_audio"] === "string" ? body["reference_audio"] : undefined;
+      const autoProsody = body["auto_prosody"] === true;
+      const environment = typeof body["environment"] === "string" ? (body["environment"] as EnvironmentPreset) : undefined;
 
       if (wantStream && !dialogue && !wantJson) {
         res.statusCode = 200;
@@ -563,8 +610,8 @@ async function handleRequest(
       }
 
       const result = dialogue
-        ? await engine.dialogue(input, { lang, speed, format, master, normalize, stereo, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio })
-        : await engine.speak({ text: input, voice, lang, speed, format, sampleRate, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio });
+        ? await engine.dialogue(input, { lang, speed, format, master, normalize, stereo, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio, autoProsody, environment })
+        : await engine.speak({ text: input, voice, lang, speed, format, sampleRate, master, normalize, lexicon, instruct, emotion, exaggeration, cfgWeight, referenceAudio, autoProsody, environment });
 
       if (wantJson) {
         const wantVisemes = body["visemes"] === true || url.searchParams.get("visemes") === "true";
