@@ -16,20 +16,22 @@ import {
   loadKokoroStyleBin,
   masterPcm,
   normalizeText,
+  resampleLinear,
   stitchSegments,
+  synthesizePocketClone,
   synthesizeVoicePcm,
 } from "./audio-core.js";
 
 const $ = (s) => document.querySelector(s);
 
 const PRESETS = [
-  { id: "tr", voice: "tr_fahrettin", text: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı. [breath] [pause 350ms] VoxLoom metni doğal Türkçeye çevirir ve yerel sinir ağıyla sıcak stüdyo tonunda seslendirir." },
-  { id: "en-us", voice: "af_heart", text: "Release v0.6.0 shipped at 19:05 with $1,250.50 saved and 98.4% faster response. [breath] [pause 350ms] Notice how de-essing, booth ambience, and -16 LUFS mastering remove metallic sheen." },
+  { id: "tr", voice: "tr_zerre_a", text: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 tutarındaki raporu %85 hızlandırdı. [breath] [pause 350ms] VoxLoom yeni 24 kHz Zerre sinir ağıyla metni doğal Türkçeye çevirir ve sıcak stüdyo tonunda seslendirir." },
+  { id: "en-us", voice: "af_heart", text: "Release v1.1.0 shipped at 19:05 with $1,250.50 saved and 98.4% faster response. [breath] [pause 350ms] Notice how de-essing, booth ambience, and -16 LUFS mastering remove metallic sheen." },
   { id: "en-gb", voice: "bf_emma", text: "Good evening. This broadcast runs in full fp32 WebGPU precision with dynamic de-essing, vocal compression, and a -1.0 dBTP ceiling." },
   { id: "es", voice: "ef_dora", text: "Hola, esta voz neural funciona directamente en tu navegador con pesos abiertos y masterización cálida de estudio." },
   { id: "fr", voice: "ff_siwis", text: "Bonjour. Cette synthèse vocale ouverte tourne en local sur WebGPU, sans frais par caractère ni voix robotique." },
   { id: "ja", voice: "jf_alpha", text: "こんにちは。オープンウェイトの音声モデルで、自然な抑揚とスタジオ品質のラウドネスを実現します。" },
-  { id: "expressive", voice: "tr_fahrettin", text: "[whisper] K8s ve TCMB sistemleri sabaha kadar sessizce çalıştı. [/whisper] [sigh] [excited] Saat 09:05'te tüm testler %100 yeşil geçti! [/excited]" },
+  { id: "expressive", voice: "tr_zerre_b", text: "[whisper] GitHub, K8s ve TCMB sistemleri sabaha kadar sessizce çalıştı. [/whisper] [sigh] [excited] Saat 09:05'te tüm testler %100 yeşil geçti! [/excited]" },
 ];
 
 let lexicon = [...DEFAULT_LEXICON];
@@ -60,7 +62,7 @@ const voiceEl = $("#voice-select");
 if (voiceEl) {
   voiceEl.innerHTML = VOICES.map((v) => `<option value="${v.id}">${v.id} (${v.locale}, ${v.badge})</option>`).join("");
   const paramVoice = new URLSearchParams(window.location.search).get("voice");
-  voiceEl.value = VOICES.some((v) => v.id === paramVoice) ? paramVoice : "tr_fahrettin";
+  voiceEl.value = VOICES.some((v) => v.id === paramVoice) ? paramVoice : "tr_zerre_a";
 }
 
 function firstSentence(raw) {
@@ -268,18 +270,57 @@ $("#btn-play-b")?.addEventListener("click", async (e) => {
     const total = norm.chunks.filter((c) => c.kind === "speech").length;
     let idx = 0;
 
+    // Gapless streaming playback for multi-chunk scripts (first audio plays immediately after chunk 1)
+    const streamPlay = total > 1;
+    const env = $("#env-select")?.value || "booth";
+    const ctx = getAudioCtx();
+    if (streamPlay && ctx.state === "suspended") await ctx.resume();
+    let streamNextSec = ctx.currentTime + 0.05;
+    let lastStreamSrc = null;
+
     for (const ch of norm.chunks) {
-      if (ch.kind !== "speech") { segments.push({ pcm: new Float32Array(0), pauseMs: ch.ms, kind: ch.kind }); continue; }
+      if (ch.kind !== "speech") {
+        segments.push({ pcm: new Float32Array(0), pauseMs: ch.ms, kind: ch.kind });
+        if (streamPlay) streamNextSec += ch.ms / 1000;
+        continue;
+      }
       idx++;
       statusEl.textContent = `Synthesizing ${voiceObj.name} chunk ${idx}/${total}...`;
       const styleMult = ch.style === "whisper" ? 0.9 : ch.style === "excited" ? 1.07 : 1.0;
-      const res = await synthesizeVoicePcm(ch.text, voiceObj, Math.max(0.65, Math.min(1.5, speed * styleMult)), (m) => { statusEl.textContent = m; });
+      const res = await synthesizeVoicePcm(
+        ch.text,
+        voiceObj,
+        Math.max(0.65, Math.min(1.5, speed * styleMult)),
+        (m) => { statusEl.textContent = m; },
+        ch.style,
+      );
       sr = res.sampleRate;
-      segments.push({ pcm: res.pcm, pauseMs: ch.ms, kind: "speech", style: ch.style, text: ch.text });
+      const seg = { pcm: res.pcm, pauseMs: ch.ms, kind: "speech", style: ch.style, text: ch.text };
+      segments.push(seg);
+
+      if (streamPlay && res.pcm.length > 0) {
+        const chunkShaped = profile === "raw" ? res.pcm : applyEnvironmentClient(res.pcm, sr, env);
+        const chunkMaster = masterPcm(chunkShaped, sr, profile);
+        const cBuf = ctx.createBuffer(1, chunkMaster.samples.length, sr);
+        cBuf.getChannelData(0).set(chunkMaster.samples);
+        const cSrc = ctx.createBufferSource();
+        cSrc.buffer = cBuf;
+        const cAnalyser = ctx.createAnalyser();
+        cAnalyser.fftSize = 1024;
+        cSrc.connect(cAnalyser);
+        cAnalyser.connect(ctx.destination);
+        const startAt = Math.max(ctx.currentTime + 0.03, streamNextSec);
+        if (idx === 1) {
+          monitor.attachLive(cAnalyser, buildVisemesClient(ch.text, chunkMaster.samples, sr), startAt);
+        }
+        cSrc.start(startAt);
+        lastStreamSrc = cSrc;
+        streamNextSec = startAt + chunkMaster.samples.length / sr + (ch.ms / 1000);
+        statusEl.textContent = `Streaming ${voiceObj.name} (${idx}/${total}) live while synthesizing next sentence...`;
+      }
     }
 
     lastRawCache = { segments, sr, voiceObj, normalized: norm.normalized };
-    const env = $("#env-select")?.value || "booth";
     const { pcm, cues } = stitchSegments(segments, sr, profile !== "raw");
     const shaped = profile === "raw" ? pcm : applyEnvironmentClient(pcm, sr, env);
     const mastered = masterPcm(shaped, sr, profile);
@@ -287,7 +328,27 @@ $("#btn-play-b")?.addEventListener("click", async (e) => {
     $("#readout-lufs").textContent = `${mastered.lufs.toFixed(1)} LUFS`;
     $("#readout-peak").textContent = `${mastered.peakDb.toFixed(1)} dBTP`;
     $("#readout-rate").textContent = `${(sr / 1000).toFixed(1)} kHz`;
-    await playAndUnlock(mastered.samples, sr, voiceObj, cues, visemes, `Playing ${voiceObj.name} (${profile} + ${env} env + Lip-Sync). Switch Profile/Environment to compare instantly!`);
+
+    if (streamPlay) {
+      if (lastWavUrl) URL.revokeObjectURL(lastWavUrl);
+      lastWavUrl = URL.createObjectURL(encodeWav(mastered.samples, sr));
+      lastSrt = buildSrt(cues);
+      lastVisemes = visemes;
+      lastMastered = { samples: mastered.samples, sr, cues, voiceLabel: voiceObj.name };
+      $("#btn-download").disabled = false;
+      $("#btn-download").dataset.name = `voxloom-${voiceObj.id}.wav`;
+      $("#btn-download-srt").disabled = false;
+      $("#btn-download-visemes").disabled = false;
+      $("#btn-export-shorts").disabled = false;
+      if (lastStreamSrc) {
+        lastStreamSrc.onended = () => { $("#desk-led").dataset.active = "false"; };
+      } else {
+        $("#desk-led").dataset.active = "false";
+      }
+      statusEl.textContent = `Streamed ${voiceObj.name} (${total} chunks, ${profile} + ${env}, -16.0 LUFS). Full WAV/SRT/Shorts ready!`;
+    } else {
+      await playAndUnlock(mastered.samples, sr, voiceObj, cues, visemes, `Playing ${voiceObj.name} (${profile} + ${env} env + Lip-Sync). Switch Profile/Environment to compare instantly!`);
+    }
   } catch (err) {
     statusEl.textContent = `Engine error: ${err instanceof Error ? err.message : String(err)}`;
     $("#desk-led").dataset.active = "false";
@@ -399,18 +460,26 @@ $("#btn-play-blend")?.addEventListener("click", async (e) => {
   }
 });
 
-// ---- Tab 3: 5s Mic Cloning + Local / HF Space GPU Bridge ----
+// ---- Tab 3: 5s Mic Cloning (100% Browser Pocket TTS + Mimi OR Local / HF Space 2B Bridge) ----
 let cloneRefDataUrl = "";
-function setCloneClip(blob, label) {
+let cloneRefPcm24k = null;
+async function setCloneClip(blob, label) {
   const r = new FileReader();
   r.onload = () => { cloneRefDataUrl = String(r.result || ""); };
   r.readAsDataURL(blob);
   $("#clone-preview").src = URL.createObjectURL(blob);
-  $("#clone-status").textContent = `${label} captured (${Math.round(blob.size / 1024)} KB). Ready for zero-shot cloning.`;
+  try {
+    const ctx = getAudioCtx();
+    const dec = await ctx.decodeAudioData(await blob.arrayBuffer());
+    cloneRefPcm24k = resampleLinear(new Float32Array(dec.getChannelData(0)), dec.sampleRate, 24000);
+  } catch {
+    cloneRefPcm24k = null;
+  }
+  $("#clone-status").textContent = `${label} captured (${Math.round(blob.size / 1024)} KB, 24 kHz ready). Click "Clone & Speak" for 100% browser cloning or 2B GPU bridge.`;
 }
 $("#clone-file-input")?.addEventListener("change", (e) => {
   const f = e.target.files?.[0];
-  if (f) setCloneClip(f, `Uploaded ${f.name}`);
+  if (f) void setCloneClip(f, `Uploaded ${f.name}`);
 });
 $("#btn-mic-record")?.addEventListener("click", async (e) => {
   const btn = e.currentTarget;
@@ -466,16 +535,46 @@ $("#btn-check-local")?.addEventListener("click", async (e) => {
 $("#btn-clone-speak")?.addEventListener("click", async (e) => {
   const btn = e.currentTarget, ep = $("#gpu-endpoint-url").value.trim();
   const voiceId = $("#clone-engine-voice").value;
-  const vObj = VOICES.find((v) => v.id === voiceId) || { id: voiceId, name: voiceId, lang: "tr" };
+  const script = $("#clone-script").value.trim();
+  const statusEl = $("#clone-status");
+  if (!script) return;
   btn.disabled = true;
-  await speakViaRemoteBridge(ep, {
-    input: $("#clone-script").value.trim(),
-    voice: voiceId,
-    lang: vObj.lang,
-    instruct: $("#clone-instruct").value.trim() || undefined,
-    reference_audio: cloneRefDataUrl || undefined,
-  }, vObj, $("#clone-status"));
-  btn.disabled = false;
+  try {
+    if (voiceId === "pocket_browser") {
+      if (!cloneRefPcm24k || cloneRefPcm24k.length < 4800) {
+        statusEl.textContent = "Record 5s from your microphone or upload a WAV clip first — Kyutai Pocket TTS clones your voice 100% locally in your browser!";
+        return;
+      }
+      $("#desk-led").dataset.active = "true";
+      const out = await synthesizePocketClone(script, cloneRefPcm24k, (m) => { statusEl.textContent = m; });
+      const mastered = masterPcm(out.pcm, out.sampleRate, $("#profile-select")?.value || "warm");
+      const cues = [{ index: 1, text: script, startSec: 0, endSec: mastered.samples.length / out.sampleRate }];
+      const vis = buildVisemesClient(script, mastered.samples, out.sampleRate);
+      await playAndUnlock(
+        mastered.samples,
+        out.sampleRate,
+        { id: "pocket_clone", name: "Cloned Voice (Kyutai Pocket TTS Browser)", lang: "en" },
+        cues,
+        vis,
+        `Cloned & spoke 100% locally in browser via Kyutai Pocket TTS + Mimi 24kHz (${(mastered.samples.length / out.sampleRate).toFixed(1)}s, -16.0 LUFS)!`,
+      );
+      statusEl.textContent = `100% Client-Side Voice Clone complete (${(mastered.samples.length / out.sampleRate).toFixed(1)}s · Zero server used)!`;
+      return;
+    }
+    const vObj = VOICES.find((v) => v.id === voiceId) || { id: voiceId, name: voiceId, lang: "tr" };
+    await speakViaRemoteBridge(ep, {
+      input: script,
+      voice: voiceId,
+      lang: vObj.lang,
+      instruct: $("#clone-instruct").value.trim() || undefined,
+      reference_audio: cloneRefDataUrl || undefined,
+    }, vObj, statusEl);
+  } catch (err) {
+    statusEl.textContent = `Clone error: ${err instanceof Error ? err.message : String(err)}`;
+    $("#desk-led").dataset.active = "false";
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 // ---- Tab 4: Live Voice Assistant ----

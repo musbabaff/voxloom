@@ -139,7 +139,7 @@ $("#btn-daw-mix")?.addEventListener("click", async (e) => {
     const bedMode = $("#daw-bed-sel")?.value || "rain";
     const hostTxt = $("#daw-host-text").value.trim();
     const guestTxt = $("#daw-guest-text").value.trim();
-    const hostV = VOICES.find((v) => v.id === "tr_fahrettin") || VOICES[0];
+    const hostV = VOICES.find((v) => v.id === "tr_zerre_a") || VOICES[0];
     const guestV = VOICES.find((v) => v.id === "tr_dfki") || VOICES[1] || VOICES[0];
 
     st.textContent = "Synthesizing CH1 Host...";
@@ -292,9 +292,9 @@ $("#btn-dl-pod-srt")?.addEventListener("click", () => {
 
 // ---- Tab 3: Blind A/B Voice Arena ----
 const ARENA_PROMPTS = [
-  { lang: "tr", voice: "tr_fahrettin", text: "Saat 14:30 itibarıyla yeni sistem %98 hızla devreye alındı. Şimdi doğal konuşma tonunu karşılaştırıyoruz." },
-  { lang: "en", voice: "af_heart", text: "Release v0.6.0 shipped at 19:05 with warm studio mastering and dynamic sibilance control." },
-  { lang: "tr", voice: "tr_dfki", text: "Dr. Ayşe 15.03.2026 tarihli ₺1.250 raporunu iki dakikada tamamladı." },
+  { lang: "tr", voice: "tr_zerre_a", text: "Saat 14:30 itibarıyla yeni sistem %98 hızla devreye alındı. Şimdi doğal konuşma tonunu karşılaştırıyoruz." },
+  { lang: "en", voice: "af_heart", text: "Release v1.1.0 shipped at 19:05 with warm studio mastering and dynamic sibilance control." },
+  { lang: "tr", voice: "tr_zerre_b", text: "Dr. Ayşe 15.03.2026 tarihli ₺1.250 raporunu iki dakikada tamamladı." },
 ];
 let arenaRound = 0, arenaWins = 0, arenaTotal = 0, voxSlot = Math.random() < 0.5 ? "x" : "y", voted = false;
 

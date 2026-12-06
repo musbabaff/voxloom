@@ -1,18 +1,18 @@
-# VoxLoom v1.0.0
+# VoxLoom v1.1.0
 
 [![CI](https://github.com/musbabaff/voxloom/actions/workflows/ci.yml/badge.svg)](https://github.com/musbabaff/voxloom/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/voxloom.svg)](https://www.npmjs.com/package/voxloom)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111316.svg)](./LICENSE)
-[![Live Studio](https://img.shields.io/badge/Live_Studio-v1.0.0_Console-C93810.svg)](https://musbabaff.github.io/voxloom/)
+[![Live Studio](https://img.shields.io/badge/Live_Studio-v1.1.0_Console-C93810.svg)](https://musbabaff.github.io/voxloom/)
 
 **Replace ElevenLabs, OpenAI TTS, Voice Isolator & Cloud Dubbing with 1 line of code (`baseURL: http://127.0.0.1:8880`) — `$0/mo`, local-first, MIT, zero runtime npm dependencies.**
 
-VoxLoom v1.0.0 is a complete open-weight voice platform: **76 open-weight voices**, **6-language spoken-text normalizer (`TR`, `EN`, `AZ`, `DE`, `ES`, `FR`)**, **DSP v3 studio mastering + Voice Isolator + 5 acoustic environments**, **Auto-Prosody Director**, **ElevenLabs HTTP + Bidirectional RFC 6455 WebSocket + OpenAI Chunked Streaming**, **G.711 µ-law/A-law telephony codecs**, **`voxloom pull` model downloader**, **WSOLA SRT video dubbing + single-file `.webm` muxer**, **NotebookLM-style stereo Podify**, **Multitrack DAW + 8 procedural SFX**, **OBS/Twitch transparent lip-sync overlay**, **Python SDK + LiveKit adapter**, **Discord & Telegram bots**, **VS Code & Chrome extensions**, and a **6-language dark/light Browser WebGPU Studio**.
+VoxLoom v1.1.0 introduces the **Neural Realism Core**: **82 open-weight voices**, **Zerre-TR 24 kHz (8.5 MB Apache-2.0)** & **Kikiri Turkish Kokoro-82M** running live in the browser, **100% client-side 5-second zero-shot voice cloning** via **Kyutai Pocket TTS + Mimi 24 kHz Web Worker**, **`Trendyol/Trendyol-TTS` 48 kHz VoxCPM2** backend + one-command Hugging Face Space deployer, **150+ Turkish phonetic G2P & loanword rules**, **morphological Turkish stress G2P**, **equal-power crossfade stitching**, **gapless browser chunk streaming**, and a complete **`VoxLoom-TR-v1` 48 kHz LoRA training kit (`training/`)**.
 
 - **[Overview & Quick Audition →](https://musbabaff.github.io/voxloom/)**
-- **[Voice Studio (TTS, Recipes, Environments, Voice Isolator, 256-D Blending, 5s Cloning, Barge-In Voice Agent, 9:16 Shorts) →](https://musbabaff.github.io/voxloom/studio.html)**
+- **[Voice Studio (Zerre 24kHz TR, Kikiri Kokoro-TR, Browser Pocket TTS Cloning, 256-D Blending, Recipes, Voice Isolator, 9:16 Shorts) →](https://musbabaff.github.io/voxloom/studio.html)**
 - **[Dubbing, Podify, Multitrack DAW+SFX & Blind Arena →](https://musbabaff.github.io/voxloom/dubbing.html)**
-- **[76-Voice Catalog & 4-Stage Mastering Bench →](https://musbabaff.github.io/voxloom/voices.html)**
+- **[82-Voice Catalog & 4-Stage Mastering Bench →](https://musbabaff.github.io/voxloom/voices.html)**
 - **[OBS Studio / Twitch Transparent Lip-Sync Overlay →](https://musbabaff.github.io/voxloom/overlay.html)**
 - **[Full API, WebSocket, CLI, Python SDK & Bots Reference →](https://musbabaff.github.io/voxloom/api.html)**
 
@@ -20,10 +20,11 @@ VoxLoom v1.0.0 is a complete open-weight voice platform: **76 open-weight voices
 
 ---
 
-## Everything Included in v1.0.0
+## Everything Included in v1.1.0
 
 | Pillar | Capabilities |
 |---|---|
+| **v1.1.0 Neural Realism Core** | **Zerre-TR 24 kHz (8.5 MB int8 Apache-2.0)** with neural stress & pitch dynamics, **Kikiri Turkish Kokoro-82M (`tf_nisan`)**, **Kyutai Pocket TTS + Mimi 24 kHz Web Worker** for **100% browser-side 5s zero-shot voice cloning**, **`Trendyol/Trendyol-TTS` 48 kHz VoxCPM2** backend + HF Space, **Turkish morphological stress G2P + 150-term phonetic lexicon**, **equal-power crossfade**, **22 kHz harmonic air exciter**, and **`training/` VoxLoom-TR-v1 LoRA pipeline** |
 | **Drop-In APIs & Zero-Latency Streaming** | OpenAI `POST /v1/audio/speech` (`stream: true` chunked HTTP + SSE `/v1/audio/stream`) + ElevenLabs `POST /v1/text-to-speech/:voice_id` (`/stream`, `/with-timestamps`) + **RFC 6455 Bidirectional WebSocket** `WS /v1/text-to-speech/:voice_id/stream-input` |
 | **Telephony, Bots & Model Management** | Pure-TS **G.711 µ-law & A-law 8 kHz** (Twilio/SIP ready), optional ffmpeg `mp3`/`opus` (Telegram/WhatsApp), **`npx voxloom pull tr_fahrettin`** (`ollama pull`-style Hugging Face downloader with SHA-256), **`npx voxloom bench`** latency/LUFS benchmark |
 | **DSP v3 Studio Realism** | **Voice Isolator** (`voxloom isolate`, `POST /v1/audio/isolate`), **5 Acoustic Environments** (`booth`, `radio`, `telephone`, `hall`, `asmr`), **Auto-Prosody Director** (breaths + micro-tempo), dynamic de-esser, `-16.0 LUFS` / `-1.0 dBTP` limiting, **8 procedural SFX** (`whoosh`, `chime`, `applause`, `rain`, `typewriter`, `door`, `heartbeat`), **15 shareable Voice Recipes** |

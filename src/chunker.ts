@@ -9,6 +9,12 @@ export interface ChunkerOptions {
   readonly paragraphPauseMs?: number;
   /** Default pause after clause splits like commas or semicolons (ms). Default: 145. */
   readonly clausePauseMs?: number;
+  /**
+   * Merge adjacent short sentences within the same paragraph and expressive style up to `maxChars`
+   * so neural TTS models preserve cross-sentence intonation arcs instead of chopping every sentence.
+   * Default: false (backward compatible).
+   */
+  readonly preserveParagraphContext?: boolean;
 }
 
 const ABBREVIATIONS = new Set([
@@ -143,6 +149,7 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
     sentencePauseMs: options.sentencePauseMs ?? 300,
     paragraphPauseMs: options.paragraphPauseMs ?? 540,
     clausePauseMs: options.clausePauseMs ?? 145,
+    preserveParagraphContext: options.preserveParagraphContext ?? false,
   };
 
   const trimmed = text.trim();
@@ -208,7 +215,24 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
         continue;
       }
 
-      const sentences = splitParagraphIntoSentences(seg.value);
+      const rawSentences = splitParagraphIntoSentences(seg.value);
+      const sentences: string[] = [];
+      if (cfg.preserveParagraphContext && rawSentences.length > 1) {
+        let acc = "";
+        for (const s of rawSentences) {
+          if (!acc) {
+            acc = s;
+          } else if (acc.length + 1 + s.length <= cfg.maxChars) {
+            acc = `${acc} ${s}`;
+          } else {
+            sentences.push(acc);
+            acc = s;
+          }
+        }
+        if (acc) sentences.push(acc);
+      } else {
+        sentences.push(...rawSentences);
+      }
       for (let sentIdx = 0; sentIdx < sentences.length; sentIdx++) {
         const sentence = sentences[sentIdx] ?? "";
         const isLastInSeg = sentIdx === sentences.length - 1 && sIdx === segments.length - 1;

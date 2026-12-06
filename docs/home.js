@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LEXICON,
   VOICES,
   buildVisemesClient,
   createAcousticMonitor,
@@ -13,12 +14,12 @@ const $ = (s) => document.querySelector(s);
 
 const HOME_SAMPLES = {
   tr: {
-    voiceId: "tr_fahrettin",
-    text: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 raporu %85 hızlandırdı. VoxLoom yerel sinir ağı ve sıcak stüdyo mastering ile konuşur.",
+    voiceId: "tr_zerre_a",
+    text: "Dr. Ayşe 15.03.2026'da saat 14:30'da ₺1.250,50 raporu %85 hızlandırdı. VoxLoom yeni 24 kHz Zerre sinir ağı ve sıcak stüdyo mastering ile konuşur.",
   },
   en: {
     voiceId: "af_heart",
-    text: "Release v0.6.0 replaces paid ElevenLabs and OpenAI TTS endpoints with local open-weight speech, de-essing, and -16 LUFS mastering.",
+    text: "Release v1.1.0 replaces paid ElevenLabs and OpenAI TTS endpoints with local open-weight speech, client-side Pocket TTS voice cloning, and -16 LUFS mastering.",
   },
 };
 
@@ -100,12 +101,12 @@ $("#home-play-b")?.addEventListener("click", async (e) => {
   try {
     btn.disabled = true;
     $("#home-led").dataset.active = "true";
-    const norm = normalizeText(sample.text, voiceObj.lang);
+    const norm = normalizeText(sample.text, voiceObj.lang, DEFAULT_LEXICON);
     const segments = [];
     let sr = 24000;
     for (const ch of norm.chunks) {
       if (ch.kind !== "speech") { segments.push({ pcm: new Float32Array(0), pauseMs: ch.ms, kind: ch.kind }); continue; }
-      const res = await synthesizeVoicePcm(ch.text, voiceObj, 1.0, (m) => { if (statusEl) statusEl.textContent = m; });
+      const res = await synthesizeVoicePcm(ch.text, voiceObj, 1.0, (m) => { if (statusEl) statusEl.textContent = m; }, ch.style);
       sr = res.sampleRate;
       segments.push({ pcm: res.pcm, pauseMs: ch.ms, kind: "speech", text: ch.text });
     }

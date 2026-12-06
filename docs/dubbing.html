@@ -27,7 +27,7 @@
       <a class="brand" href="./">
         <span class="brand-dot" aria-hidden="true"></span>
         <span>voxloom</span>
-        <span class="brand-ver">v1.0.0</span>
+        <span class="brand-ver">v1.1.0</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a class="nav-link nav-link--hide-sm" href="./" data-i18n="nav_home">Overview</a>
@@ -100,8 +100,10 @@ Her altyazı satırı perde bozmayan WSOLA algoritmasıyla tam zamanında hizala
                   <div>
                     <label class="field-label" for="dub-voice">DUBBING VOICE</label>
                     <select class="studio-select" id="dub-voice">
-                      <option value="tr_fahrettin" selected>tr_fahrettin (Turkish WASM)</option>
-                      <option value="tr_dfki">tr_dfki (Turkish Broadcast)</option>
+                      <option value="tr_zerre_a" selected>tr_zerre_a (Zerre 24kHz TR · 8.5MB)</option>
+                      <option value="tr_zerre_b">tr_zerre_b (Zerre Female 24kHz TR)</option>
+                      <option value="tr_nisan">tr_nisan (Nisan Kokoro-82M TR)</option>
+                      <option value="tr_fahrettin">tr_fahrettin (Piper Turkish WASM)</option>
                       <option value="af_heart">af_heart (English WebGPU fp32)</option>
                       <option value="am_michael">am_michael (English Baritone)</option>
                       <option value="ef_dora">ef_dora (Spanish WebGPU)</option>
@@ -156,7 +158,9 @@ Dinamik de-esser, vokal kabin erken yansımaları ve eksi on altı LUFS masterin
                   <div>
                     <label class="field-label" for="pod-host">HOST VOICE (LEFT -24%)</label>
                     <select class="studio-select" id="pod-host">
-                      <option value="tr_fahrettin" selected>tr_fahrettin (Turkish WASM)</option>
+                      <option value="tr_zerre_a" selected>tr_zerre_a (Zerre Male 24kHz TR)</option>
+                      <option value="tr_nisan">tr_nisan (Nisan Kokoro-82M TR)</option>
+                      <option value="tr_fahrettin">tr_fahrettin (Piper Turkish)</option>
                       <option value="af_heart">af_heart (US Flagship)</option>
                       <option value="bf_emma">bf_emma (UK Studio)</option>
                     </select>
@@ -164,7 +168,8 @@ Dinamik de-esser, vokal kabin erken yansımaları ve eksi on altı LUFS masterin
                   <div>
                     <label class="field-label" for="pod-guest">GUEST VOICE (RIGHT +24%)</label>
                     <select class="studio-select" id="pod-guest">
-                      <option value="tr_dfki" selected>tr_dfki (Turkish Broadcast)</option>
+                      <option value="tr_zerre_b" selected>tr_zerre_b (Zerre Female 24kHz TR)</option>
+                      <option value="tr_dfki">tr_dfki (Piper Broadcast TR)</option>
                       <option value="am_michael">am_michael (US Baritone)</option>
                       <option value="bm_george">bm_george (UK Anchor)</option>
                     </select>

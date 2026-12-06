@@ -1,4 +1,4 @@
-"""VoxLoom Hugging Face Space 2B GPU server (Chatterbox Multilingual / Qwen3-TTS)."""
+"""VoxLoom Hugging Face Space 2B Human TTS Server (Trendyol-TTS 48kHz / Chatterbox Multilingual / Qwen3-TTS)."""
 import base64
 import io
 import os
@@ -12,15 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-ENGINE = os.environ.get("VOXLOOM_ENGINE", "chatterbox").lower()
-app = FastAPI(title="VoxLoom 2B Human TTS Space", version="0.5.0")
+ENGINE = os.environ.get("VOXLOOM_ENGINE", "trendyol").lower()
+MODEL_ID = os.environ.get("VOXLOOM_MODEL_ID", "")
+
+app = FastAPI(title="VoxLoom 2B Human TTS Space", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-VoxLoom-Backend", "X-VoxLoom-Voice", "X-VoxLoom-Lang"],
+    expose_headers=["X-VoxLoom-Backend", "X-VoxLoom-Voice", "X-VoxLoom-Lang", "X-VoxLoom-Sample-Rate"],
 )
 
 _model = None
@@ -33,10 +35,21 @@ def get_model():
     import torch
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    if ENGINE == "qwen3":
+    if ENGINE == "trendyol":
+        from voxcpm.core import VoxCPM
+
+        _model = VoxCPM.from_pretrained(
+            hf_model_id=MODEL_ID or "Trendyol/Trendyol-TTS",
+            load_denoiser=False,
+            optimize=True,
+        )
+    elif ENGINE == "qwen3":
         from qwen_tts import Qwen3TTSModel
 
-        _model = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice", device_map=device)
+        _model = Qwen3TTSModel.from_pretrained(
+            MODEL_ID or "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+            device_map=device,
+        )
     else:
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
@@ -47,12 +60,15 @@ def get_model():
 class SpeechRequest(BaseModel):
     input: Optional[str] = None
     text: Optional[str] = None
-    voice: Optional[str] = "chatterbox_tr"
+    voice: Optional[str] = "trendyol_tr"
     lang: Optional[str] = "tr"
     exaggeration: float = 0.55
     cfg_weight: float = 0.5
+    cfg_value: float = 2.0
+    inference_timesteps: int = 16
     instruct: Optional[str] = None
     reference_audio: Optional[str] = None
+    prompt_text: Optional[str] = None
 
 
 def decode_ref_audio(ref: Optional[str]) -> Optional[str]:
@@ -70,19 +86,40 @@ def decode_ref_audio(ref: Optional[str]) -> Optional[str]:
 @app.get("/")
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "voxloom-hf-space", "engine": ENGINE, "version": "0.5.0", "voices": 71}
+    return {
+        "status": "ok",
+        "service": "voxloom-hf-space",
+        "engine": ENGINE,
+        "version": "1.1.0",
+        "voices": 82,
+        "sample_rate": 48000 if ENGINE == "trendyol" else 24000,
+    }
 
 
-@app.post("/v1/audio/speech")
-@app.post("/tts")
-def synthesize(req: SpeechRequest):
+def _synthesize_core(req: SpeechRequest, voice_override: Optional[str] = None) -> Response:
     text = (req.input or req.text or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="Text is required.")
     model = get_model()
     ref_path = decode_ref_audio(req.reference_audio)
     try:
-        if ENGINE == "qwen3":
+        if ENGINE == "trendyol":
+            kwargs = {
+                "text": text,
+                "cfg_value": req.cfg_value,
+                "inference_timesteps": req.inference_timesteps,
+                "max_len": 4096,
+                "normalize": True,
+                "denoise": False,
+            }
+            if ref_path:
+                kwargs["prompt_wav_path"] = ref_path
+                if req.prompt_text:
+                    kwargs["prompt_text"] = req.prompt_text
+            wav = model.generate(**kwargs)
+            samples = np.asarray(wav, dtype=np.float32).squeeze()
+            sr = int(getattr(getattr(model, "tts_model", None), "sample_rate", 48000))
+        elif ENGINE == "qwen3":
             wav, sr = model.generate_custom_voice(
                 text=text,
                 language=req.lang or "Turkish",
@@ -111,5 +148,21 @@ def synthesize(req: SpeechRequest):
     return Response(
         content=buf.getvalue(),
         media_type="audio/wav",
-        headers={"X-VoxLoom-Backend": ENGINE, "X-VoxLoom-Voice": req.voice or ENGINE, "X-VoxLoom-Lang": req.lang or "tr"},
+        headers={
+            "X-VoxLoom-Backend": ENGINE,
+            "X-VoxLoom-Voice": voice_override or req.voice or ENGINE,
+            "X-VoxLoom-Lang": req.lang or "tr",
+            "X-VoxLoom-Sample-Rate": str(sr),
+        },
     )
+
+
+@app.post("/v1/audio/speech")
+@app.post("/tts")
+def synthesize(req: SpeechRequest):
+    return _synthesize_core(req)
+
+
+@app.post("/v1/text-to-speech/{voice_id}")
+def elevenlabs_compat(voice_id: str, req: SpeechRequest):
+    return _synthesize_core(req, voice_override=voice_id)

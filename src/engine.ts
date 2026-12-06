@@ -438,6 +438,75 @@ export class Qwen3TtsBackend implements TtsBackend {
   }
 }
 
+export interface TrendyolTtsBackendOptions {
+  /** Base URL of a Trendyol-TTS (VoxCPM2 48 kHz Turkish) server or HF Space (e.g. `http://127.0.0.1:8007`). */
+  readonly baseUrl: string;
+  readonly apiKey?: string;
+  /** Guidance strength (recommended 2.0 by Trendyol/Trendyol-TTS). */
+  readonly cfgValue?: number;
+  /** Diffusion inference timesteps (recommended 16; higher = richer quality). */
+  readonly inferenceTimesteps?: number;
+}
+
+/**
+ * Connects VoxLoom to `Trendyol/Trendyol-TTS` (openbmb/VoxCPM2 Turkish LoRA, native 48 kHz)
+ * running locally via `scripts/launch-human-tts.py --engine trendyol` or on Hugging Face Spaces.
+ */
+export class TrendyolTtsBackend implements TtsBackend {
+  public readonly id: BackendId = "trendyol";
+  public readonly label: string;
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly cfgValue: number;
+  private readonly inferenceTimesteps: number;
+
+  public constructor(options: TrendyolTtsBackendOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.apiKey = options.apiKey;
+    this.cfgValue = options.cfgValue ?? 2.0;
+    this.inferenceTimesteps = options.inferenceTimesteps ?? 16;
+    this.label = `Trendyol-TTS 48kHz VoxCPM2 (${this.baseUrl})`;
+  }
+
+  public supportsVoice(voiceId: string): boolean {
+    return voiceId.startsWith("trendyol") || getVoice(voiceId)?.backend === "trendyol";
+  }
+
+  public async synthesizeChunk(params: {
+    text: string;
+    voice: string;
+    lang: string;
+    speed: number;
+    referenceAudio?: string;
+  }): Promise<AudioBufferData> {
+    const endpoint = this.baseUrl.endsWith("/audio/speech") || this.baseUrl.endsWith("/tts")
+      ? this.baseUrl
+      : `${this.baseUrl}/v1/audio/speech`;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        input: params.text,
+        text: params.text,
+        voice: params.voice,
+        lang: params.lang || "tr",
+        cfg_value: this.cfgValue,
+        inference_timesteps: this.inferenceTimesteps,
+        reference_audio: params.referenceAudio,
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Trendyol-TTS backend error (${res.status}): ${body.slice(0, 240)}`);
+    }
+    return decodeWav(new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
 export interface AhenkBackendOptions {
   /** Base URL of a local Ahenk Turkish VoxCPM2 / Ahenk Cep server (e.g. `http://127.0.0.1:8006`). */
   readonly baseUrl: string;

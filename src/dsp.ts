@@ -739,17 +739,89 @@ export interface StitchSegment {
 }
 
 /**
- * Stitches synthesized audio segments with click-free Hann fades, studio room
- * tone during pauses, and shaped breath airflow envelopes for `[breath]` cues.
+ * Equal-power sine/cosine overlap-add crossfade between two adjacent PCM buffers,
+ * eliminating abrupt step transitions when stitching speech segments.
+ */
+export function crossfadeJoin(
+  a: Float32Array,
+  b: Float32Array,
+  sampleRate: number,
+  crossfadeMs = 16,
+): Float32Array {
+  if (a.length === 0) return new Float32Array(b);
+  if (b.length === 0) return new Float32Array(a);
+  const fade = Math.min(
+    Math.floor(a.length / 2),
+    Math.floor(b.length / 2),
+    Math.max(1, Math.round((crossfadeMs / 1000) * sampleRate)),
+  );
+  if (fade <= 1) {
+    const out = new Float32Array(a.length + b.length);
+    out.set(a, 0);
+    out.set(b, a.length);
+    return out;
+  }
+  const out = new Float32Array(a.length + b.length - fade);
+  out.set(a.subarray(0, a.length - fade), 0);
+  const base = a.length - fade;
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade;
+    const gainA = Math.cos(t * Math.PI * 0.5);
+    const gainB = Math.sin(t * Math.PI * 0.5);
+    out[base + i] = (a[base + i] ?? 0) * gainA + (b[i] ?? 0) * gainB;
+  }
+  out.set(b.subarray(fade), a.length);
+  return out;
+}
+
+/**
+ * Subtle high-frequency harmonic air exciter for 22 kHz vocoders (e.g. Piper VITS)
+ * upsampled to 24/48 kHz: derives soft upper-band harmonics above 4.2 kHz and blends
+ * them delicately to lift dullness without boosting sibilance.
+ */
+export function enhanceBandwidthAir(
+  samples: Float32Array,
+  sampleRate: number,
+  amount = 0.08,
+): Float32Array {
+  if (samples.length === 0 || sampleRate < 22000 || amount <= 0) {
+    return new Float32Array(samples);
+  }
+  const drive = Math.max(0, Math.min(0.25, amount));
+  const midHigh = applyBiquad(
+    applyBiquad(samples, designBiquad("highpass", sampleRate, 3200, 0.707)),
+    designBiquad("lowpass", sampleRate, Math.min(6800, sampleRate * 0.42), 0.707),
+  );
+  const excited = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const x = midHigh[i] ?? 0;
+    // Asymmetric soft harmonic generator (produces smooth 2nd/3rd harmonics)
+    excited[i] = Math.tanh(x * 2.4) - x * 0.7;
+  }
+  const airBand = applyBiquad(
+    excited,
+    designBiquad("highpass", sampleRate, Math.min(7200, sampleRate * 0.34), 0.707),
+  );
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    out[i] = (samples[i] ?? 0) + (airBand[i] ?? 0) * drive;
+  }
+  return out;
+}
+
+/**
+ * Stitches synthesized audio segments with click-free Hann fades, optional equal-power
+ * crossfades, studio room tone during pauses, and shaped breath airflow envelopes.
  */
 export function stitchSegments(
   segments: readonly StitchSegment[],
   sampleRate: number,
-  options: Pick<MasteringOptions, "roomTone" | "roomToneDb" | "edgeFadeMs"> = {},
+  options: Pick<MasteringOptions, "roomTone" | "roomToneDb" | "edgeFadeMs"> & { readonly crossfadeMs?: number } = {},
 ): Float32Array {
   const useRoomTone = options.roomTone ?? true;
   const roomToneDb = options.roomToneDb ?? -62;
   const edgeFadeMs = options.edgeFadeMs ?? 10;
+  const crossfadeMs = Math.max(0, options.crossfadeMs ?? 0);
 
   const pieces: Float32Array[] = [];
   let totalLength = 0;
@@ -787,6 +859,14 @@ export function stitchSegments(
         totalLength += gap.length;
       }
     }
+  }
+
+  if (crossfadeMs > 0 && pieces.length > 1) {
+    let acc = pieces[0]!;
+    for (let i = 1; i < pieces.length; i++) {
+      acc = crossfadeJoin(acc, pieces[i]!, sampleRate, crossfadeMs);
+    }
+    return acc;
   }
 
   const out = new Float32Array(totalLength);

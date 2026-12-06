@@ -1,6 +1,9 @@
 export type BackendId =
   | "kokoro"
   | "piper"
+  | "zerre"
+  | "pocket"
+  | "trendyol"
   | "chatterbox"
   | "qwen3"
   | "ahenk"

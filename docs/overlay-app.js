@@ -23,7 +23,7 @@ if (voiceSel && params.get("voice")) {
 function updateObsUrl() {
   const url = new URL(window.location.href);
   url.searchParams.set("bg", "transparent");
-  url.searchParams.set("voice", voiceSel?.value || "tr_fahrettin");
+  url.searchParams.set("voice", voiceSel?.value || "tr_zerre_a");
   const out = $("#obs-url-preview");
   if (out) out.textContent = url.toString();
 }

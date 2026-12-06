@@ -1,15 +1,19 @@
-// VoxLoom v0.6.0 Shared Browser Acoustic Core (Neural Engines + DSP v2 + WSOLA + Visemes + Shorts Video Exporter)
+// VoxLoom v1.1.0 Shared Browser Acoustic Core (Zerre-TR 24kHz + Kikiri Kokoro-TR + Pocket TTS Browser Cloning + Kokoro-82M + Piper + DSP v3)
 
 export const VOICES = [
-  { id: "tr_fahrettin", name: "Fahrettin (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fahrettin-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [38, 62, 78, 86, 68, 54, 48, 36, 30, 26], desc: "Native Turkish ONNX neural voice running locally in your browser with studio mastering." },
-  { id: "tr_dfki", name: "DFKI Broadcast (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-dfki-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: true, profile: [32, 58, 72, 84, 78, 66, 54, 44, 34, 24], desc: "Crisp broadcast Turkish neural voice running client-side via Piper ONNX WASM." },
+  { id: "tr_zerre_a", name: "Zerre SES-A (24kHz TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "zerre-tr", zerreVoiceIdx: 0, rate: "24 kHz", live: true, badge: "8.5MB 24kHz TR", license: "Apache-2.0", featured: true, profile: [42, 66, 82, 90, 80, 68, 56, 44, 34, 26], desc: "Next-gen 8.5 MB Apache-2.0 24 kHz Turkish ONNX voice with neural stress & pitch dynamics (1.3% WER, loads in ~1.5s)." },
+  { id: "tr_zerre_b", name: "Zerre SES-B Female (24kHz TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "zerre-tr", zerreVoiceIdx: 1, rate: "24 kHz", live: true, badge: "8.5MB 24kHz TR", license: "Apache-2.0", featured: true, profile: [30, 54, 76, 88, 90, 78, 64, 50, 38, 28], desc: "Warm female 24 kHz Turkish ONNX voice running client-side with neural prosody & stress control." },
+  { id: "tr_nisan", name: "Nisan Kumru Kokoro-82M (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "kikiri-tr", rate: "24 kHz", live: true, badge: "Kokoro-82M TR", license: "CC-BY-SA-3.0", featured: true, profile: [46, 70, 86, 92, 84, 72, 60, 48, 38, 30], desc: "24 kHz Turkish Kokoro-82M StyleTTS2 ONNX trained on 53h Turkish with adversarial prosody." },
+  { id: "trendyol_tr", name: "Trendyol-TTS 48kHz (VoxCPM2)", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "48 kHz", live: false, badge: "48kHz 2B HD", license: "Apache-2.0", featured: true, profile: [48, 74, 90, 96, 92, 84, 74, 64, 54, 44], desc: "Flagship native 48 kHz studio Turkish built on VoxCPM2 LoRA (runs via local GPU or Hugging Face Space)." },
+  { id: "tr_fahrettin", name: "Fahrettin Piper (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fahrettin-medium", rate: "22.05 kHz", live: true, badge: "Piper WASM", license: "MIT", featured: true, profile: [38, 62, 78, 86, 68, 54, 48, 36, 30, 26], desc: "Classic Piper VITS Turkish neural voice enhanced with VoxLoom phonetic lexicon & harmonic air restoration." },
+  { id: "tr_dfki", name: "DFKI Broadcast Piper (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-dfki-medium", rate: "22.05 kHz", live: true, badge: "Piper WASM", license: "MIT", featured: false, profile: [32, 58, 72, 84, 78, 66, 54, 44, 34, 24], desc: "Crisp broadcast Turkish Piper ONNX voice running client-side via WASM." },
   { id: "qwen3_turkish", name: "Qwen3 Turkish Studio", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU / HF", license: "Apache-2.0", featured: true, profile: [44, 68, 84, 92, 86, 74, 64, 52, 42, 32], desc: "Ultra-human native Turkish with style acting prompts and 3s zero-shot voice cloning." },
   { id: "chatterbox_tr", name: "Chatterbox Turkish", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU MIT", license: "MIT", featured: true, profile: [40, 66, 86, 90, 82, 72, 60, 48, 38, 28], desc: "Lifelike Turkish and 23 languages with emotion exaggeration and natural human breaths." },
   { id: "af_heart", name: "Heart (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [28, 48, 68, 88, 92, 76, 62, 52, 42, 30], desc: "Grade-A expressive US flagship narrator running in full fp32 WebGPU precision." },
   { id: "am_michael", name: "Michael (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [52, 76, 84, 72, 60, 48, 40, 32, 24, 18], desc: "Grounded close-mic baritone tuned for podcasts, documentaries, and walkthroughs." },
   { id: "bf_emma", name: "Emma (UK)", lang: "en", group: "en", locale: "en-GB", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [24, 44, 66, 82, 88, 80, 68, 54, 44, 34], desc: "Articulate British studio narrator running live in fp32 WebGPU without buzz." },
   { id: "ef_dora", name: "Dora (ES)", lang: "es", group: "eu", locale: "es-ES", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: true, profile: [30, 52, 74, 86, 82, 72, 60, 48, 36, 26], desc: "Bright Castilian Spanish voice tuned for clear narration and natural dialogue." },
-  { id: "tr_fettah", name: "Fettah (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fettah-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 70, 82, 76, 64, 52, 44, 34, 28, 22], desc: "Measured documentary Turkish ONNX voice running directly inside the browser." },
+  { id: "tr_fettah", name: "Fettah Piper (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "piper-web", piperId: "tr_TR-fettah-medium", rate: "22.05 kHz", live: true, badge: "Piper WASM", license: "MIT", featured: false, profile: [46, 70, 82, 76, 64, 52, 44, 34, 28, 22], desc: "Measured documentary Turkish ONNX voice running directly inside the browser." },
   { id: "ahenk_tr", name: "Ahenk VoxCPM2 (TR)", lang: "tr", group: "tr", locale: "tr-TR", engine: "local-server", rate: "24 kHz", live: false, badge: "2B GPU TR", license: "Apache-2.0", featured: false, profile: [34, 58, 78, 88, 86, 74, 62, 50, 38, 28], desc: "Dedicated 2B Turkish model with 6 emotions, laughter, and authentic intonation." },
   { id: "af_bella", name: "Bella (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [28, 50, 72, 86, 84, 74, 60, 48, 38, 28], desc: "Conversational US storytelling voice ideal for 256-D latent voice blends." },
   { id: "am_adam", name: "Adam (US)", lang: "en", group: "en", locale: "en-US", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [56, 80, 86, 70, 58, 46, 38, 30, 22, 16], desc: "Deep studio announcer baritone for trailers and product launches." },
@@ -18,16 +22,56 @@ export const VOICES = [
   { id: "if_sara", name: "Sara (IT)", lang: "it", group: "eu", locale: "it-IT", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [28, 50, 70, 86, 84, 74, 62, 48, 38, 28], desc: "Expressive Italian voice for narration and conversational apps." },
   { id: "jf_alpha", name: "Alpha (JA)", lang: "ja", group: "asia", locale: "ja-JP", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [22, 42, 62, 80, 90, 84, 72, 58, 46, 36], desc: "Natural Japanese studio voice suited for assistants and long-form reading." },
   { id: "zf_xiaoxiao", name: "Xiaoxiao (ZH)", lang: "zh", group: "asia", locale: "zh-CN", engine: "kokoro", rate: "24 kHz", live: true, badge: "WebGPU fp32", license: "Apache-2.0", featured: false, profile: [24, 46, 66, 84, 88, 80, 68, 54, 42, 32], desc: "Balanced Mandarin Chinese studio voice running in WebGPU." },
-  { id: "ar_kareem", name: "Kareem (AR)", lang: "ar", group: "asia", locale: "ar-JO", engine: "piper-web", piperId: "ar_JO-kareem-medium", rate: "22.05 kHz", live: true, badge: "Browser WASM", license: "MIT", featured: false, profile: [46, 72, 82, 74, 62, 52, 42, 34, 26, 20], desc: "Clear Modern Standard Arabic ONNX voice running directly inside the browser." },
+  { id: "ar_kareem", name: "Kareem (AR)", lang: "ar", group: "asia", locale: "ar-JO", engine: "piper-web", piperId: "ar_JO-kareem-medium", rate: "22.05 kHz", live: true, badge: "Piper WASM", license: "MIT", featured: false, profile: [46, 72, 82, 74, 62, 52, 42, 34, 26, 20], desc: "Clear Modern Standard Arabic ONNX voice running directly inside the browser." },
 ];
 
 export const DEFAULT_LEXICON = [
+  { term: "VoxLoom", spoken: "Voks Lum" },
   { term: "K8s", spoken: "Kubernetes" },
   { term: "TCMB", spoken: "Türkiye Cumhuriyet Merkez Bankası" },
   { term: "PostgreSQL", spoken: "Post-gres Kü El" },
   { term: "ONNX", spoken: "Oniks" },
+  { term: "WASM", spoken: "Vazım" },
+  { term: "WebGPU", spoken: "Veb Ci Pi Yu" },
   { term: "KDV", spoken: "Ka De Ve" },
   { term: "API", spoken: "Ey Pi Ay" },
+  { term: "SDK", spoken: "Es Di Key" },
+  { term: "CLI", spoken: "Si El Ay" },
+  { term: "GPU", spoken: "Ci Pi Yu" },
+  { term: "CPU", spoken: "Si Pi Yu" },
+  { term: "LLM", spoken: "El El Em" },
+  { term: "TTS", spoken: "Ti Ti Es" },
+  { term: "GitHub", spoken: "Git Hab" },
+  { term: "OpenAI", spoken: "Opın Ey Ay" },
+  { term: "ChatGPT", spoken: "Çet Ci Pi Ti" },
+  { term: "Claude", spoken: "Klod" },
+  { term: "Gemini", spoken: "Cemini" },
+  { term: "ElevenLabs", spoken: "İlevın Lebs" },
+  { term: "Hugging Face", spoken: "Haging Feys" },
+  { term: "YouTube", spoken: "Yutub" },
+  { term: "WhatsApp", spoken: "Vatsap" },
+  { term: "Spotify", spoken: "Sıpotifay" },
+  { term: "Netflix", spoken: "Netfliks" },
+  { term: "Discord", spoken: "Diskord" },
+  { term: "Docker", spoken: "Dakır" },
+  { term: "Python", spoken: "Paytın" },
+  { term: "TypeScript", spoken: "Tayp Skript" },
+  { term: "JavaScript", spoken: "Cava Skript" },
+  { term: "React", spoken: "Riekt" },
+  { term: "NVIDIA", spoken: "Envidya" },
+  { term: "iPhone", spoken: "Ayfon" },
+  { term: "Apple", spoken: "Epıl" },
+  { term: "Google", spoken: "Gugıl" },
+  { term: "Podcast", spoken: "Podkest" },
+  { term: "Shorts", spoken: "Şorts" },
+  { term: "Reels", spoken: "Rils" },
+  { term: "Startup", spoken: "Startap" },
+  { term: "Online", spoken: "Onlayn" },
+  { term: "Offline", spoken: "Oflayn" },
+  { term: "Wi-Fi", spoken: "Vayfay" },
+  { term: "Bluetooth", spoken: "Blutut" },
+  { term: "PDF", spoken: "Pi Di Ef" },
+  { term: "AI", spoken: "Yapay Zeka" },
 ];
 
 export function escapeHtml(s) {
@@ -312,6 +356,35 @@ export function timeStretchWsola(samples, sr, rate) {
   for (let i = 0; i < outLen; i++) if (norm[i] > 1e-4) out[i] /= norm[i];
   return out;
 }
+export function crossfadeJoinClient(a, b, sr, fadeMs = 14) {
+  if (!a.length) return new Float32Array(b);
+  if (!b.length) return new Float32Array(a);
+  const fade = Math.min(Math.floor(a.length / 2), Math.floor(b.length / 2), Math.max(1, Math.round((fadeMs / 1000) * sr)));
+  if (fade <= 1) {
+    const out = new Float32Array(a.length + b.length);
+    out.set(a, 0); out.set(b, a.length);
+    return out;
+  }
+  const out = new Float32Array(a.length + b.length - fade);
+  out.set(a.subarray(0, a.length - fade), 0);
+  const base = a.length - fade;
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade;
+    out[base + i] = a[base + i] * Math.cos(t * Math.PI * 0.5) + b[i] * Math.sin(t * Math.PI * 0.5);
+  }
+  out.set(b.subarray(fade), a.length);
+  return out;
+}
+export function enhanceBandwidthAirClient(samples, sr, amount = 0.08) {
+  if (!samples.length || sr < 22000 || amount <= 0) return samples;
+  const mh = applyBiquad(applyBiquad(samples, designBiquad("highpass", sr, 3200, 0.707)), designBiquad("lowpass", sr, Math.min(6800, sr * 0.42), 0.707));
+  const exc = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) exc[i] = Math.tanh(mh[i] * 2.4) - mh[i] * 0.7;
+  const air = applyBiquad(exc, designBiquad("highpass", sr, Math.min(7200, sr * 0.34), 0.707));
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) out[i] = samples[i] + air[i] * amount;
+  return out;
+}
 export function stitchSegments(segments, sr, useRoomTone) {
   const pieces = [], cues = [];
   let total = 0;
@@ -332,9 +405,11 @@ export function stitchSegments(segments, sr, useRoomTone) {
       pieces.push(gap); total += gap.length;
     }
   });
-  const pcm = new Float32Array(total);
-  let off = 0;
-  for (const p of pieces) { pcm.set(p, off); off += p.length; }
+  if (pieces.length === 0) return { pcm: new Float32Array(0), cues };
+  let pcm = pieces[0];
+  for (let i = 1; i < pieces.length; i++) {
+    pcm = crossfadeJoinClient(pcm, pieces[i], sr, 12);
+  }
   return { pcm, cues };
 }
 export function masterPcm(samples, sr, profile = "warm") {
@@ -499,13 +574,260 @@ export function buildVisemesClient(text, pcm, sr) {
   return { fps, durationSec: Number(dur.toFixed(3)), frames };
 }
 
-// ---- Neural Engine Singletons ----
+// ---- Neural Engine Singletons (Zerre-TR 24kHz, Kikiri Kokoro-TR 24kHz, Pocket TTS Cloning, Kokoro-82M, Piper WASM) ----
 let audioCtx = null;
 let kokoroInstance = null;
 let kokoroMod = null;
 let kokoroDevice = "";
 let piperMod = null;
+let ortMod = null;
+let zerreState = null; // { session, config, symbols }
+let kikiriState = null; // { session, vocab, voice, inputKey, sampleRate }
+let pocketWorker = null;
 const styleCache = new Map();
+
+const ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+const MODEL_CACHE_NAME = "voxloom-neural-onnx-v1";
+
+// ---- Pure-JS Turkish IPA & Morphological Stress Phonemizer (Powers Zerre-TR & Kikiri Kokoro-TR) ----
+const TR_VOWELS = new Set(["a", "e", "i", "o", "u", "y", "ø", "œ", "ɯ"]);
+const TR_BACK = new Set(["a", "ı", "o", "u"]);
+const TR_FRONT = new Set(["e", "i", "ö", "ü"]);
+const TR_BASE_IPA = {
+  a: "a", â: "aː", b: "b", c: "dʒ", ç: "tʃ", d: "d", e: "e", f: "f",
+  g: "g", h: "h", ı: "ɯ", i: "i", î: "iː", j: "ʒ", k: "k", l: "l",
+  m: "m", n: "n", o: "o", ö: "œ", p: "p", r: "ɾ", s: "s", ş: "ʃ",
+  t: "t", u: "u", û: "uː", ü: "y", v: "v", y: "j", z: "z", w: "v", q: "k",
+};
+const TR_IRREGULAR_STRESS = {
+  nasıl: 0, neden: 0, niçin: 0, niye: 0, nerede: 0, nereye: 0, nereden: 0,
+  hangi: 0, acaba: 0, belki: 0, şimdi: 0, hemen: 0, artık: 0, zaten: 0,
+  sadece: 0, yalnız: 0, bütün: 0, sonra: 0, önce: 0, ancak: 0, fakat: 0,
+  ama: 0, çünkü: 0, sanki: 0, yoksa: 0, hatta: 0, tekrar: 0, beraber: 1,
+  birlikte: 1, elbette: 1, gerçekten: 0, özellikle: 1, mutlaka: 0,
+  türkiye: 0, istanbul: 1, ankara: 0, izmir: 0, antalya: 1, bursa: 0,
+  avrupa: 1, azerbaycan: 2, bakü: 0,
+  de: -1, da: -1, ki: -1, mı: -1, mi: -1, mu: -1, mü: -1,
+  mısın: -1, misin: -1, musun: -1, müsün: -1, ve: -1, ile: -1,
+};
+const TR_PRESTRESS_SFX = [
+  "miyorum", "mıyorum", "muyorum", "müyorum", "miyorsun", "mıyorsun",
+  "miyor", "mıyor", "muyor", "müyor", "medim", "madım", "medi", "madı",
+  "meyecek", "mayacak", "mez", "maz", "meden", "madan", "ken", "iken",
+  "dır", "dir", "dur", "dür", "tır", "tir", "tur", "tür",
+];
+
+function phonemizeTrWord(raw) {
+  const word = raw.toLocaleLowerCase("tr-TR").replace(/['’]/g, "");
+  const phones = [], stress = [];
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i];
+    if (ch === "ğ") {
+      if (phones.length && TR_VOWELS.has(phones[phones.length - 1].replace("ː", "")) && !phones[phones.length - 1].endsWith("ː")) {
+        phones[phones.length - 1] += "ː";
+      }
+      continue;
+    }
+    if (ch === "x") { phones.push("k", "s"); stress.push(0, 0); continue; }
+    const mapped = TR_BASE_IPA[ch];
+    if (!mapped) continue;
+    const prev = word[i - 1] || "", next = word[i + 1] || "";
+    const front = TR_FRONT.has(next) || (i === word.length - 1 && TR_FRONT.has(prev));
+    const back = TR_BACK.has(prev) || TR_BACK.has(next);
+    let ph = mapped;
+    if (ch === "k" && front) ph = "c";
+    else if (ch === "g" && front) ph = "ɟ";
+    else if (ch === "l" && back && !TR_FRONT.has(next)) ph = "ɫ";
+    else if (ch === "n" && (next === "k" || next === "g")) ph = "ŋ";
+    phones.push(ph);
+    stress.push(0);
+  }
+  const vpos = [];
+  for (let i = 0; i < phones.length; i++) if (TR_VOWELS.has(phones[i].replace("ː", ""))) vpos.push(i);
+  if (vpos.length > 0) {
+    let tgt = vpos.length - 1;
+    if (word in TR_IRREGULAR_STRESS) tgt = TR_IRREGULAR_STRESS[word];
+    else if (vpos.length >= 2) {
+      for (const sfx of TR_PRESTRESS_SFX) {
+        if (word.length > sfx.length + 1 && word.endsWith(sfx)) {
+          const stemV = (word.slice(0, word.length - sfx.length).match(/[aeıioöuüâîû]/g) || []).length;
+          if (stemV >= 1) { tgt = Math.min(vpos.length - 1, stemV - 1); break; }
+        }
+      }
+    }
+    if (tgt >= 0) stress[vpos[Math.min(vpos.length - 1, Math.max(0, tgt))]] = 1;
+  }
+  return { phones, stress };
+}
+
+function phonemizeTrForZerre(text, symbols) {
+  const idx = new Map(symbols.map((s, i) => [s, i]));
+  const ids = [], stress = [];
+  const push = (sym, lv) => { const id = idx.get(sym); if (id !== undefined) { ids.push(id); stress.push(lv || 0); } };
+  push("<bos>", 0);
+  let lastWord = false;
+  for (const tok of text.match(/[\p{L}]+|[.,!?;:—…]/gu) || []) {
+    if (/^[\p{L}]+$/u.test(tok)) {
+      if (lastWord) push("<sp>", 0);
+      const w = phonemizeTrWord(tok);
+      w.phones.forEach((p, k) => push(p, w.stress[k]));
+      lastWord = true;
+    } else {
+      push(tok, 0);
+      lastWord = false;
+    }
+  }
+  push("<eos>", 0);
+  return { ids, stress };
+}
+
+function phonemizeTrForKikiri(text) {
+  const parts = [];
+  for (const tok of text.match(/[\p{L}]+|[.,!?;:—…"()]/gu) || []) {
+    if (/^[\p{L}]+$/u.test(tok)) {
+      const w = phonemizeTrWord(tok);
+      let ipa = "";
+      for (let i = 0; i < w.phones.length; i++) {
+        let p = w.phones[i];
+        if (p === "ɫ") p = "l";
+        else if (p === "g") p = "ɡ";
+        else if (p === "tʃ") p = "ʧ";
+        else if (p === "dʒ") p = "ʤ";
+        else if (p === "œ") p = "ø";
+        else if (p === "œː") p = "øː";
+        if (w.stress[i] === 1) ipa += "ˈ";
+        ipa += p;
+      }
+      if (parts.length > 0) parts.push(" ");
+      parts.push(ipa);
+    } else {
+      parts.push(tok);
+    }
+  }
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+async function fetchCachedModelBytes(url, label, onStatus) {
+  let cache = null;
+  try { if (typeof caches !== "undefined") cache = await caches.open(MODEL_CACHE_NAME); } catch {}
+  if (cache) {
+    const hit = await cache.match(url);
+    if (hit) return new Uint8Array(await hit.arrayBuffer());
+  }
+  onStatus?.(`Downloading ${label} (cached in browser)...`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+  const total = Number(res.headers.get("content-length")) || 0;
+  let bytes;
+  if (res.body && total > 0) {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      const pct = Math.min(100, Math.round((got / total) * 100));
+      onStatus?.(`Downloading ${label} (${pct}%, cached locally)...`);
+    }
+    bytes = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { bytes.set(c, off); off += c.length; }
+  } else {
+    bytes = new Uint8Array(await res.arrayBuffer());
+  }
+  if (cache) {
+    try { await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } })); } catch {}
+  }
+  return bytes;
+}
+
+async function ensureOrt(onStatus) {
+  if (ortMod) return ortMod;
+  onStatus?.("Loading ONNX Runtime Web...");
+  const mod = await import(`${ORT_CDN}ort.min.mjs`);
+  const ort = mod.default || mod;
+  ort.env.wasm.wasmPaths = ORT_CDN;
+  ort.env.wasm.numThreads = 1;
+  ortMod = ort;
+  return ort;
+}
+
+export async function ensureZerre(onStatus) {
+  if (zerreState) return zerreState;
+  const ort = await ensureOrt(onStatus);
+  const base = "https://huggingface.co/erkint/zerre-tts/resolve/main/onnx/";
+  const cfgBytes = await fetchCachedModelBytes(`${base}model.json`, "Zerre-TR config", onStatus);
+  const config = JSON.parse(new TextDecoder().decode(cfgBytes));
+  const modelBytes = await fetchCachedModelBytes(`${base}model-int8.onnx`, "Zerre-TR 24kHz ONNX (8.5 MB)", onStatus);
+  onStatus?.("Initializing Zerre-TR 24kHz neural engine...");
+  const session = await ort.InferenceSession.create(modelBytes, { executionProviders: ["wasm"] });
+  zerreState = { ort, session, config, symbols: config.symbols };
+  return zerreState;
+}
+
+export async function ensureKikiri(onStatus) {
+  if (kikiriState) return kikiriState;
+  const ort = await ensureOrt(onStatus);
+  const base = "https://huggingface.co/duxx/kikiri_turkish_nisanONNX/resolve/main/";
+  const tokBytes = await fetchCachedModelBytes(`${base}tokenizer.json`, "Kikiri Kokoro-TR tokenizer", onStatus);
+  const tokJson = JSON.parse(new TextDecoder().decode(tokBytes));
+  const vocab = tokJson.model?.vocab || {};
+  const voiceBytes = await fetchCachedModelBytes(`${base}voices/tf_nisan.bin`, "Nisan Kumru voice style (510 KB)", onStatus);
+  const voice = new Float32Array(voiceBytes.buffer, voiceBytes.byteOffset, voiceBytes.byteLength / 4);
+  const modelBytes = await fetchCachedModelBytes(`${base}onnx/model.onnx`, "Kikiri Kokoro-82M Turkish ONNX (317 MB, cached once)", onStatus);
+  let useWebGpu = false;
+  try { if (navigator.gpu) useWebGpu = Boolean(await navigator.gpu.requestAdapter()); } catch {}
+  onStatus?.(`Initializing Kikiri Kokoro-82M Turkish (${useWebGpu ? "WebGPU" : "WASM"})...`);
+  let session;
+  try {
+    session = await ort.InferenceSession.create(modelBytes, { executionProviders: useWebGpu ? ["webgpu", "wasm"] : ["wasm"] });
+  } catch {
+    session = await ort.InferenceSession.create(modelBytes, { executionProviders: ["wasm"] });
+  }
+  const inputKey = session.inputNames.includes("input_ids") ? "input_ids" : session.inputNames[0];
+  kikiriState = { ort, session, vocab, voice, inputKey, sampleRate: 24000 };
+  return kikiriState;
+}
+
+export function resampleLinear(samples, srcRate, dstRate) {
+  if (srcRate === dstRate || !samples.length) return new Float32Array(samples);
+  const ratio = srcRate / dstRate;
+  const outLen = Math.max(1, Math.round(samples.length / ratio));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(samples.length - 1, i0 + 1);
+    const f = pos - i0;
+    out[i] = samples[i0] * (1 - f) + samples[i1] * f;
+  }
+  return out;
+}
+
+export function synthesizePocketClone(text, refPcm24k, onStatus) {
+  return new Promise((resolve, reject) => {
+    if (!pocketWorker) {
+      pocketWorker = new Worker(new URL("./pocket-worker.js", import.meta.url));
+    }
+    const reqId = `pk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const onMsg = (ev) => {
+      const msg = ev.data || {};
+      if (msg.type === "status") { onStatus?.(msg.message); return; }
+      if (msg.id !== reqId) return;
+      pocketWorker.removeEventListener("message", onMsg);
+      if (msg.type === "error") reject(new Error(msg.message || "Pocket TTS clone error"));
+      else if (msg.type === "done") resolve({ pcm: msg.pcm, sampleRate: msg.sampleRate || 24000 });
+    };
+    pocketWorker.addEventListener("message", onMsg);
+    const copy = refPcm24k ? new Float32Array(refPcm24k) : null;
+    pocketWorker.postMessage(
+      { id: reqId, type: "clone_speak", text, audio: copy },
+      copy ? [copy.buffer] : [],
+    );
+  });
+}
 
 export function getAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -555,13 +877,59 @@ export async function loadKokoroStyleBin(voiceId) {
   styleCache.set(voiceId, arr);
   return arr;
 }
-export async function synthesizeVoicePcm(text, voiceObj, speed = 1.0, onStatus) {
+export async function synthesizeVoicePcm(text, voiceObj, speed = 1.0, onStatus, style = "neutral") {
+  if (voiceObj.engine === "zerre-tr") {
+    const { ort, session, config, symbols } = await ensureZerre(onStatus);
+    const ph = phonemizeTrForZerre(text, symbols);
+    if (ph.ids.length < 3) return { pcm: new Float32Array(0), sampleRate: config.sample_rate || 24000 };
+    const maxTok = config.max_tokens || 512;
+    const ids = ph.ids.slice(0, maxTok);
+    const stress = ph.stress.slice(0, maxTok);
+    // Neural pitch & expressiveness dynamics straight into Zerre's acoustic model
+    let pitchShift = 0.0;
+    let pitchRange = 1.04;
+    if (style === "excited" || text.trim().endsWith("!")) { pitchShift = 0.06; pitchRange = 1.18; }
+    else if (text.trim().endsWith("?")) { pitchShift = 0.04; pitchRange = 1.14; }
+    else if (style === "calm" || style === "whisper") { pitchShift = -0.05; pitchRange = 0.86; }
+    const out = await session.run({
+      tokens: new ort.Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
+      stress: new ort.Tensor("int64", BigInt64Array.from(stress.map(BigInt)), [1, stress.length]),
+      voice: new ort.Tensor("int64", BigInt64Array.from([BigInt(voiceObj.zerreVoiceIdx || 0)]), [1]),
+      speed: new ort.Tensor("float32", Float32Array.from([speed]), [1]),
+      pitch_shift: new ort.Tensor("float32", Float32Array.from([pitchShift]), [1]),
+      pitch_range: new ort.Tensor("float32", Float32Array.from([pitchRange]), [1]),
+    });
+    return { pcm: new Float32Array(out.audio.data), sampleRate: config.sample_rate || 24000 };
+  }
+  if (voiceObj.engine === "kikiri-tr") {
+    const { ort, session, vocab, voice, inputKey, sampleRate } = await ensureKikiri(onStatus);
+    const ipa = phonemizeTrForKikiri(text);
+    const rawIds = [];
+    for (const ch of ipa) {
+      const id = vocab[ch];
+      if (id !== undefined) rawIds.push(id);
+    }
+    const clipped = rawIds.slice(0, 508);
+    if (!clipped.length) return { pcm: new Float32Array(0), sampleRate };
+    const inputIds = [0, ...clipped, 0];
+    const row = Math.min(clipped.length, Math.floor(voice.length / 256) - 1);
+    const styleVec = voice.slice(row * 256, row * 256 + 256);
+    const feeds = {
+      [inputKey]: new ort.Tensor("int64", BigInt64Array.from(inputIds.map(BigInt)), [1, inputIds.length]),
+      style: new ort.Tensor("float32", styleVec, [1, 256]),
+      speed: new ort.Tensor("float32", Float32Array.from([speed]), [1]),
+    };
+    const out = await session.run(feeds);
+    const audioTensor = out.waveform || out[session.outputNames[0]];
+    return { pcm: new Float32Array(audioTensor.data), sampleRate };
+  }
   if (voiceObj.engine === "piper-web") {
     const session = await ensurePiper(voiceObj.piperId, voiceObj.name, onStatus);
     const ctx = getAudioCtx();
     const blob = await session.predict(text);
     const dec = await ctx.decodeAudioData(await blob.arrayBuffer());
-    return { pcm: new Float32Array(dec.getChannelData(0)), sampleRate: dec.sampleRate };
+    const raw = new Float32Array(dec.getChannelData(0));
+    return { pcm: enhanceBandwidthAirClient(raw, dec.sampleRate, 0.08), sampleRate: dec.sampleRate };
   }
   const { tts } = await ensureKokoro(onStatus);
   const out = await tts.generate(text, { voice: voiceObj.id, speed });
@@ -809,10 +1177,11 @@ export async function exportShortsVideo(samples, sampleRate, cues, voiceLabel, o
 // ─── v0.9.0 Client-Side DSP v3: Environments, Voice Isolator, Auto-Prosody, SFX, Recipes & Video Dub Muxer ───
 
 export const CLIENT_RECIPES = [
-  { id: "gece-radyosu-tr", title: "Gece Radyosu (TR)", voice: "tr_fahrettin", profile: "intimate", env: "radio", rate: 0.94, prosody: true, text: "İyi geceler... [breath] Saat 23:45, şehrin ışıkları kısılırken stüdyoda yine birlikteyiz." },
-  { id: "turkce-belgesel", title: "Türkçe Belgesel", voice: "tr_dfki", profile: "warm", env: "booth", rate: 0.96, prosody: true, text: "1995'te başlayan bu yolculuk, bugün dünyanın dört bir yanında milyonlarca insana ulaşıyor." },
-  { id: "haber-spikeri-tr", title: "Haber Spikeri (TR)", voice: "tr_dfki", profile: "broadcast", env: "radio", rate: 1.04, prosody: false, text: "Saat 19:00 ana haber bültenine hoş geldiniz. TCMB raporu %85 oranında hızlanma öngörüyor." },
-  { id: "shorts-viral-tr", title: "Shorts Hook (TR)", voice: "tr_dfki", profile: "broadcast", env: "booth", rate: 1.08, prosody: true, text: "Dur! [pause 200ms] Hala yapay ses API'lerine ayda yüzlerce dolar mı ödüyorsun?" },
+  { id: "gece-radyosu-tr", title: "Gece Radyosu (TR · Zerre 24kHz)", voice: "tr_zerre_a", profile: "intimate", env: "radio", rate: 0.94, prosody: true, text: "İyi geceler... [breath] Saat 23:45, şehrin ışıkları kısılırken stüdyoda yine birlikteyiz." },
+  { id: "turkce-kadin-podcast", title: "Türkçe Podcast (TR · Zerre Kadın)", voice: "tr_zerre_b", profile: "warm", env: "booth", rate: 0.98, prosody: true, text: "Merhaba! Bugün GitHub, OpenAI ve yapay zeka ses motorlarının nasıl çalıştığını konuşuyoruz." },
+  { id: "nisan-kokoro-belgesel", title: "Kokoro-82M Belgesel (TR · Nisan)", voice: "tr_nisan", profile: "warm", env: "booth", rate: 0.96, prosody: true, text: "1995'te başlayan bu yolculuk, bugün dünyanın dört bir yanında milyonlarca insana ulaşıyor." },
+  { id: "haber-spikeri-tr", title: "Haber Spikeri (TR)", voice: "tr_zerre_a", profile: "broadcast", env: "radio", rate: 1.04, prosody: false, text: "Saat 19:00 ana haber bültenine hoş geldiniz. TCMB raporu %85 oranında hızlanma öngörüyor." },
+  { id: "shorts-viral-tr", title: "Shorts Hook (TR)", voice: "tr_zerre_b", profile: "broadcast", env: "booth", rate: 1.06, prosody: true, text: "Dur! [pause 200ms] Hala yapay ses API'lerine ayda yüzlerce dolar mı ödüyorsun?" },
   { id: "late-night-fm", title: "Late Night FM (EN)", voice: "am_michael", profile: "intimate", env: "radio", rate: 0.94, prosody: true, text: "You're tuned into midnight frequencies. [breath] Let's slow down and listen closely." },
   { id: "bbc-documentary", title: "British Documentary", voice: "bf_emma", profile: "warm", env: "booth", rate: 0.96, prosody: true, text: "Beneath the surface of the Atlantic, sound travels nearly five times faster than in air." },
   { id: "asmr-whisper", title: "ASMR Whisper", voice: "af_bella", profile: "intimate", env: "asmr", rate: 0.88, prosody: true, text: "[whisper] Take a slow breath in... [breath] everything is calm, quiet, and unhurried. [/whisper]" },

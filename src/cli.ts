@@ -17,6 +17,7 @@ import {
   OrpheusBackend,
   PiperBackend,
   Qwen3TtsBackend,
+  TrendyolTtsBackend,
   VoxLoom,
 } from "./engine.js";
 import { isolateVoice } from "./dsp.js";
@@ -34,7 +35,7 @@ import { generateVisemes } from "./visemes.js";
 import { listVoices } from "./voices.js";
 import { decodeWav, encodeWav } from "./wav.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 
 const HELP_TEXT = `voxloom v${VERSION} — Studio-realistic multilingual open-weight TTS engine
 
@@ -64,6 +65,7 @@ Options:
   -l, --lang <code>         ISO 639-1 code (tr, en, es, fr, de, ja, zh, hi...) or auto
   -s, --speed <num>         Speaking speed 0.5-2.0 (default: 1.0)
   -b, --backend <id>        Backend: qwen3 | chatterbox | ahenk | kokoro | piper | openai
+      --trendyol-url <u>    Trendyol-TTS 48 kHz VoxCPM2 Turkish server or HF Space URL
       --qwen-url <url>      Local Qwen3-TTS server (native Turkish + 10 langs, 3s cloning)
       --chatterbox-url <u>  Local Chatterbox Multilingual server (Turkish + 23 langs, emotion)
       --ahenk-url <url>     Local Ahenk Turkish VoxCPM2 / Cep server
@@ -155,6 +157,11 @@ function parseArgv(argv: readonly string[]): ParsedArgs {
 
 function buildEngineFromFlags(flags: Record<string, string | boolean>): VoxLoom {
   const backends: TtsBackend[] = [];
+  const trendyolUrl =
+    typeof flags["trendyol-url"] === "string" ? flags["trendyol-url"] : process.env["VOXLOOM_TRENDYOL_URL"];
+  if (trendyolUrl) {
+    backends.push(new TrendyolTtsBackend({ baseUrl: trendyolUrl, apiKey: process.env["VOXLOOM_API_KEY"] }));
+  }
   const qwenUrl = typeof flags["qwen-url"] === "string" ? flags["qwen-url"] : process.env["VOXLOOM_QWEN_URL"];
   if (qwenUrl) {
     backends.push(new Qwen3TtsBackend({ baseUrl: qwenUrl, apiKey: process.env["VOXLOOM_API_KEY"] }));

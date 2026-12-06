@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./lang.js";
 export * from "./lexicon.js";
+export * from "./phonetics-tr.js";
 export * from "./normalizer.js";
 export * from "./chunker.js";
 export * from "./dialogue.js";
